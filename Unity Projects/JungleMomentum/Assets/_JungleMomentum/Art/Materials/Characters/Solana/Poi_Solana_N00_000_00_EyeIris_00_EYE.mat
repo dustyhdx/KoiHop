@@ -8,13 +8,15 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Poi_Solana_N00_000_00_EyeIris_00_EYE
-  m_Shader: {fileID: 4800000, guid: 81987007e1642734eb09d6eddbbcfd2e, type: 3}
+  m_Shader: {fileID: 4800000, guid: 4a33a60cb3b1b434f9c052c16f4d0109, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
   m_InvalidKeywords:
+  - POI_STYLIZED_StylizedSpecular
   - VIGNETTE_MASKED
-  - _LIGHTINGMODE_MULTILAYER_MATH
+  - _EMISSION
+  - _LIGHTINGMODE_TEXTURERAMP
   - _RIM2STYLE_POIYOMI
   - _RIMSTYLE_POIYOMI
   - _STOCHASTICMODE_DELIOT_HEITZ
@@ -25,7 +27,7 @@ Material:
   m_CustomRenderQueue: 2997
   stringTagMap:
     AllLockedGUIDS: 9fb77f9e2c07be34abee005de10d80a9,2cb7d15a99f60864f88e06ebe8a11a40,925dc28caccbbd34ab2baf1c11312a14,19da0903809fb424bba16506f63b5a1f
-    OriginalKeywords: VIGNETTE_MASKED _LIGHTINGMODE_MULTILAYER_MATH _RIM2STYLE_POIYOMI _RIMSTYLE_POIYOMI _STOCHASTICMODE_DELIOT_HEITZ _STYLIZEDREFLECTIONMODE_UNITYCHAN
+    OriginalKeywords: POI_STYLIZED_StylizedSpecular VIGNETTE_MASKED _EMISSION _LIGHTINGMODE_TEXTURERAMP _RIM2STYLE_POIYOMI _RIMSTYLE_POIYOMI _STOCHASTICMODE_DELIOT_HEITZ _STYLIZEDREFLECTIONMODE_UNITYCHAN
     OriginalShader: .poiyomi/Poiyomi Toon URP
     OriginalShaderGUID: 63f1a49520e88be41888c86298e53c28
     RenderType: Transparent
@@ -34,7 +36,6 @@ Material:
     _stripped_tex__DistortionFlowTexture1: 70cd704e7a9550241b8a8b51fffc1a68
     _stripped_tex__SkinLUT: d13510bb2be49aa40a66a0101efb6a36
     _stripped_tex__TextGlyphs: bb52cc9d00ce83f49a4c555ae9ceeb45
-    _stripped_tex__ToonRamp: 61bd594533da4fc42bd46ef93ba5a4f6
     thry_locked_rename_suffix: Poi_Solana_N00_000_00_EyeIris_00_EYE
   disabledShaderPasses:
   - Outline
@@ -556,6 +557,10 @@ Material:
         m_Offset: {x: 0, y: 0}
     - _SmoothnessTex:
         m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ToonRamp:
+        m_Texture: {fileID: 2800000, guid: febf9c8e99c7fb142b1c650be0b9f02e, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _TruchetMask:
@@ -1470,7 +1475,7 @@ Material:
     - _EmissionAL3Enabled: 0
     - _EmissionAL3MultipliersBand: 0
     - _EmissionAL3StrengthBand: 0
-    - _EmissionBaseColorAsMap: 0
+    - _EmissionBaseColorAsMap: 1
     - _EmissionBaseColorAsMap1: 0
     - _EmissionBaseColorAsMap2: 0
     - _EmissionBaseColorAsMap3: 0
@@ -1567,7 +1572,7 @@ Material:
     - _EmissionScrollingVertexColor1: 0
     - _EmissionScrollingVertexColor2: 0
     - _EmissionScrollingVertexColor3: 0
-    - _EmissionStrength: 0
+    - _EmissionStrength: 0.09
     - _EmissionStrength1: 0
     - _EmissionStrength2: 0
     - _EmissionStrength3: 0
@@ -1613,7 +1618,7 @@ Material:
     - _EnableDissolveAudioLink: 0
     - _EnableDistortion: 0
     - _EnableDistortionAudioLink: 0
-    - _EnableEmission: 0
+    - _EnableEmission: 1
     - _EnableEmission1: 0
     - _EnableEmission2: 0
     - _EnableEmission3: 0
@@ -2109,11 +2114,11 @@ Material:
     - _HeightmaskInvert: 0
     - _HeightmaskUV: 0
     - _HighColorThemeIndex: 0
-    - _HighColor_Power: 0.2
+    - _HighColor_Power: 0.15
     - _HighColor_TexUV: 0
     - _IgnoreCastedShadows: 0
     - _IgnoreFog: 0
-    - _Is_BlendAddToHiColor: 0
+    - _Is_BlendAddToHiColor: 1
     - _Is_LightColor_Ap_Rim2Light: 1
     - _Is_LightColor_Ap_RimLight: 1
     - _Is_LightColor_Rim2Light: 1
@@ -2131,7 +2136,7 @@ Material:
     - _LTCGI_SpecularMultiplier: 1
     - _LTCGI_UseEO: 0
     - _LTCGI_UsePBR: 1
-    - _Layer1Strength: 1
+    - _Layer1Strength: 0.85
     - _Layer2Size: 0
     - _Layer2Strength: 0
     - _LightDataAOGlobalMaskBlendTypeR: 2
@@ -2164,11 +2169,11 @@ Material:
     - _LightingAdditiveMonochromatic: 0
     - _LightingAdditivePassthrough: 0
     - _LightingAdditiveType: 3
-    - _LightingCap: 1.15
+    - _LightingCap: 1.18
     - _LightingCapEnabled: 1
-    - _LightingCapLuminance: 0
+    - _LightingCapLuminance: 0.35
     - _LightingCastedShadows: 0
-    - _LightingCleanCastedShadows: 0
+    - _LightingCleanCastedShadows: 1
     - _LightingColorMode: 0
     - _LightingDebugVisualize: 0
     - _LightingDetailShadowMapsUV: 0
@@ -2176,7 +2181,7 @@ Material:
     - _LightingDetailShadowStrengthB: 0
     - _LightingDetailShadowStrengthG: 0
     - _LightingDetailShadowStrengthR: 1
-    - _LightingDirectionMode: 0
+    - _LightingDirectionMode: 5
     - _LightingEnableLightVolumes: 1
     - _LightingForceColorEnabled: 0
     - _LightingForcedColorThemeIndex: 0
@@ -2187,9 +2192,9 @@ Material:
     - _LightingLightVolumesNormalBias: 0
     - _LightingLightVolumesSpecular: 0
     - _LightingMapMode: 0
-    - _LightingMinLightBrightness: 0.88
+    - _LightingMinLightBrightness: 0.9
     - _LightingMirrorVertexLightingEnabled: 1
-    - _LightingMode: 1
+    - _LightingMode: 0
     - _LightingMonochromatic: 0
     - _LightingMulitlayerNonLinear: 1
     - _LightingShadowMaskStrengthA: 0
@@ -2197,10 +2202,10 @@ Material:
     - _LightingShadowMaskStrengthG: 0
     - _LightingShadowMaskStrengthR: 1
     - _LightingShadowMasksUV: 0
-    - _LightingShadowSoftness: 0
+    - _LightingShadowSoftness: 0.25
     - _LightingVertexLightingEnabled: 1
-    - _LightingViewDirOffsetPitch: 0
-    - _LightingViewDirOffsetYaw: 0
+    - _LightingViewDirOffsetPitch: 10
+    - _LightingViewDirOffsetYaw: -12
     - _LightingWrappedNormalization: 0
     - _LightingWrappedWrap: 0
     - _LineColorThemeIndex: 0
@@ -3013,7 +3018,7 @@ Material:
     - _SDFNote: 0
     - _SDFShadingTextureUV: 0
     - _SFExposureOcclusion: 0
-    - _SSIgnoreCastedShadows: 0
+    - _SSIgnoreCastedShadows: 1
     - _SSSBaseColorMix: 0
     - _SSSDistortion: 1
     - _SSSGlobalMaskBlendType: 2
@@ -3081,7 +3086,7 @@ Material:
     - _ShadowMainStrength: 0
     - _ShadowMaskType: 0
     - _ShadowNormalStrength: 1
-    - _ShadowOffset: 0
+    - _ShadowOffset: 0.2
     - _ShadowPostAO: 0
     - _ShadowReceive: 0
     - _ShadowStrength: 1
@@ -3138,14 +3143,14 @@ Material:
     - _StochasticHexRotationStrength: 0
     - _StochasticMode: 0
     - _StylizedReflectionMode: 0
-    - _StylizedSpecular: 0
+    - _StylizedSpecular: 1
     - _StylizedSpecular2Feather: 0
-    - _StylizedSpecularFeather: 0
+    - _StylizedSpecularFeather: 0.04
     - _StylizedSpecularIgnoreNormal: 0
-    - _StylizedSpecularIgnoreShadow: 0
+    - _StylizedSpecularIgnoreShadow: 1
     - _StylizedSpecularInvertMask: 0
     - _StylizedSpecularNormalStrength: 1
-    - _StylizedSpecularStrength: 1
+    - _StylizedSpecularStrength: 0.42
     - _SubsurfaceScattering: 0
     - _TextBevelEnabled: 0
     - _TextBevelLightAngle: 135
@@ -4830,7 +4835,7 @@ Material:
     - _GreenTexturePan: {r: 0, g: 0, b: 0, a: 0}
     - _HeightMapPan: {r: 0, g: 0, b: 0, a: 0}
     - _HeightmaskPan: {r: 0, g: 0, b: 0, a: 0}
-    - _HighColor: {r: 1, g: 1, b: 1, a: 1}
+    - _HighColor: {r: 1, g: 0.99, b: 0.97, a: 1}
     - _HighColor_TexPan: {r: 0, g: 0, b: 0, a: 0}
     - _LTCGI_DiffuseColor: {r: 1, g: 1, b: 1, a: 1}
     - _LTCGI_SpecularColor: {r: 1, g: 1, b: 1, a: 1}

@@ -47,11 +47,21 @@ namespace JungleMomentum.Data
     }
 
     /// <summary>
+    /// Session-scoped request allowing SmartphoneHud in JungleHub to jump directly into
+    /// replaying an already-unlocked Date (Date 1 / 2 / 3) without affecting normal post-route Date runs.
+    /// </summary>
+    public struct PendingDateReplayRequest
+    {
+        public bool Active;
+        public string CharacterId;
+        public int DateNumber;
+    }
+
+    /// <summary>
     /// Complete Visual Novel dialogue scripts for all 4 playable adult characters:
-    /// - Solana (Kuudere Nun): calm, stoic, deadpan spiritual reverence for 30 m/s parkour
-    /// - Kora (Bakadere Half-Cow): spacey, unintentionally absurd bovine tangents delivered with unbothered deadpan serenity
-    /// - Vexa (Classic Tsundere Adventurer): fiery competitive rivalry cracking into flustered loyalty
-    /// - Lumi (Bokuko College Tomboy): energetic ride-or-die bro energy with disarming flashes of bashfulness
+    /// - Automatically loads rewritten plain-text dating scripts from Resources/Dialogue/{characterId}_dating_script.txt
+    ///   via DatingScriptParser whenever present (e.g. Solana today, and Kora/Vexa/Lumi as soon as dropped in).
+    /// - Cleanly falls back to built-in rank openers, choices, and endings whenever no .txt script exists yet.
     /// </summary>
     public static class DateDialogueData
     {
@@ -59,8 +69,70 @@ namespace JungleMomentum.Data
         public const string EndingSunsetCanopy = "sunset-canopy-hangout";
         public const string EndingWipeoutCrash = "wipeout-crash-landing";
 
+        private static PendingDateReplayRequest _pendingReplay;
+
+        public static void QueueHubDateReplay(string characterId, int dateNumber)
+        {
+            _pendingReplay = new PendingDateReplayRequest
+            {
+                Active = true,
+                CharacterId = NormalizeId(characterId),
+                DateNumber = Mathf.Clamp(dateNumber, 1, 3)
+            };
+        }
+
+        public static bool TryConsumeHubDateReplay(string characterId, out int dateNumber)
+        {
+            if (_pendingReplay.Active &&
+                string.Equals(_pendingReplay.CharacterId, NormalizeId(characterId), StringComparison.OrdinalIgnoreCase))
+            {
+                dateNumber = _pendingReplay.DateNumber;
+                _pendingReplay = default;
+                return true;
+            }
+
+            dateNumber = 0;
+            return false;
+        }
+
+        public static void ClearHubDateReplay()
+        {
+            _pendingReplay = default;
+        }
+
+        public static bool TryGetScriptedCharacter(string characterId, out DatingCharacterScript script, bool forceReload = false)
+        {
+            return DatingScriptParser.TryGetScript(characterId, out script, forceReload);
+        }
+
+        public static bool HasScriptedDates(string characterId)
+        {
+            return DatingScriptParser.TryGetScript(characterId, out DatingCharacterScript s) &&
+                   s != null && s.Dates != null && s.Dates.Count > 0;
+        }
+
+        public static DateScriptChapter GetNextScriptedDateForHearts(string characterId, int currentHearts)
+        {
+            if (DatingScriptParser.TryGetScript(characterId, out DatingCharacterScript s) && s != null)
+                return s.GetDateForCurrentHearts(currentHearts);
+            return null;
+        }
+
+        public static DateScriptChapter GetScriptedDateByNumber(string characterId, int dateNumber)
+        {
+            if (DatingScriptParser.TryGetScript(characterId, out DatingCharacterScript s) && s != null)
+                return s.GetDateByNumber(dateNumber);
+            return null;
+        }
+
         public static string GetDisplayName(string characterId)
         {
+            if (DatingScriptParser.TryGetScript(characterId, out DatingCharacterScript s) &&
+                s != null && s.Profile != null && !string.IsNullOrWhiteSpace(s.Profile.Name))
+            {
+                return s.Profile.Name.ToUpperInvariant();
+            }
+
             return NormalizeId(characterId) switch
             {
                 "kora" => "KORA",

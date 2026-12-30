@@ -105,6 +105,23 @@ namespace JungleMomentum.Physics
         public float AirAccelMultiplier;
         public float ModelTurnRateRadPerSec;
 
+        // Character build tradeoff multipliers (all default to 1f for exact unmodified parity)
+        public float SprintSpeedMultiplier;
+        public float ZeroStartAccelMultiplier;
+        public float BrakingFrictionMultiplier;
+        public float HighSpeedTurnControlMultiplier;
+        public float BaseJumpForceMultiplier;
+        public float AirControlMultiplier;
+        public float AirDriftCarryMultiplier;
+        public float FlatCoastDragMultiplier;
+        public float UphillBleedMultiplier;
+        public float PoleSlingshotSpeedMultiplier;
+        public float PoleSlingshotUpMultiplier;
+        public float WallRunMomentumMultiplier;
+        public float WallKickGainMultiplier;
+        public float WallCooldownMultiplier;
+        public float LandingRecoveryMultiplier;
+
         public static PhysicsModifiers Default => new PhysicsModifiers
         {
             GravityMultiplier = 1f,
@@ -113,7 +130,22 @@ namespace JungleMomentum.Physics
             GroundAccelMultiplier = 1f,
             GroundFrictionMultiplier = 1f,
             AirAccelMultiplier = 1f,
-            ModelTurnRateRadPerSec = 14f
+            ModelTurnRateRadPerSec = 14f,
+            SprintSpeedMultiplier = 1f,
+            ZeroStartAccelMultiplier = 1f,
+            BrakingFrictionMultiplier = 1f,
+            HighSpeedTurnControlMultiplier = 1f,
+            BaseJumpForceMultiplier = 1f,
+            AirControlMultiplier = 1f,
+            AirDriftCarryMultiplier = 1f,
+            FlatCoastDragMultiplier = 1f,
+            UphillBleedMultiplier = 1f,
+            PoleSlingshotSpeedMultiplier = 1f,
+            PoleSlingshotUpMultiplier = 1f,
+            WallRunMomentumMultiplier = 1f,
+            WallKickGainMultiplier = 1f,
+            WallCooldownMultiplier = 1f,
+            LandingRecoveryMultiplier = 1f
         };
     }
 
@@ -262,6 +294,41 @@ namespace JungleMomentum.Physics
         public const float PoleCooldownDuration = 0.45f;
         public const float PoleChainDebounce = 0.08f;
 
+        // Anti-Cheese Max Velocity Cap (deterministic horizontal ceiling + smooth top 4 m/s soft-drag + vertical clamps)
+        public const float SoftSpeedCapStart = 32.0f;
+        public const float MaxHorizontalSpeedHardCap = 36.0f;
+        public const float SoftSpeedCapDragRate = 4.5f;
+        public const float MaxVerticalLaunchSpeed = 23.0f;
+        public const float TerminalFallSpeed = -42.0f;
+
+        /// <summary>
+        /// Deterministic anti-cheese velocity cap: applies smooth quadratic soft-drag across the top 4 m/s
+        /// (32..36 m/s), enforces the 36.0 m/s horizontal hard ceiling, and clamps vertical launch/fall speed.
+        /// </summary>
+        public static void ApplyVelocityCaps(ref Vector3 vel, float dt)
+        {
+            float hSpeed = HorizontalSpeed(vel);
+            if (hSpeed > SoftSpeedCapStart)
+            {
+                float band = MaxHorizontalSpeedHardCap - SoftSpeedCapStart;
+                float excess = hSpeed - SoftSpeedCapStart;
+                float t = Mathf.Clamp01(excess / band);
+                float dragDrop = excess * (SoftSpeedCapDragRate * (0.35f + 0.65f * t * t)) * Mathf.Max(0f, dt);
+                float newSpeed = Mathf.Max(SoftSpeedCapStart, hSpeed - dragDrop);
+                if (newSpeed > MaxHorizontalSpeedHardCap)
+                    newSpeed = MaxHorizontalSpeedHardCap;
+
+                float scale = newSpeed / hSpeed;
+                vel.x *= scale;
+                vel.z *= scale;
+            }
+
+            if (vel.y > MaxVerticalLaunchSpeed)
+                vel.y = MaxVerticalLaunchSpeed;
+            else if (vel.y < TerminalFallSpeed)
+                vel.y = TerminalFallSpeed;
+        }
+
         public static PlayerPhysicsState CreateInitialPlayerState(Vector3 spawnPos, float yaw = 0f)
         {
             return new PlayerPhysicsState
@@ -364,9 +431,9 @@ namespace JungleMomentum.Physics
             vel.z += wishDirZ * accelSpeed;
         }
 
-        public static void AccelerateAir(ref Vector3 vel, float wishDirX, float wishDirZ, float wishSpeed, float airAccel, float dt)
+        public static void AccelerateAir(ref Vector3 vel, float wishDirX, float wishDirZ, float wishSpeed, float airAccel, float dt, float maxAirWishSpeed = MaxAirWishSpeed)
         {
-            float clampedWish = Mathf.Clamp(wishSpeed, 0f, MaxAirWishSpeed);
+            float clampedWish = Mathf.Clamp(wishSpeed, 0f, maxAirWishSpeed);
             float currentSpeed = vel.x * wishDirX + vel.z * wishDirZ;
             float addSpeed = clampedWish - currentSpeed;
             if (addSpeed <= 0f) return;
@@ -653,7 +720,24 @@ namespace JungleMomentum.Physics
             ComputeWishDir(state.Yaw, input.Forward, input.Right, out float wishX, out float wishZ, out float wishMag);
             float prevSpeed = HorizontalSpeed(state.Velocity);
 
-            // 1. Speed Poles / Kinetic Rails (VHOLUME — 3D directional launch along yaw + pitch, clamped to 22 m/s)
+            // Sanitize optional modifier fields in case a caller created a partial struct with 0f defaults
+            float sprintSpeedMod = mods.SprintSpeedMultiplier > 0f ? mods.SprintSpeedMultiplier : 1f;
+            float zeroStartMod = mods.ZeroStartAccelMultiplier > 0f ? mods.ZeroStartAccelMultiplier : 1f;
+            float brakingMod = mods.BrakingFrictionMultiplier > 0f ? mods.BrakingFrictionMultiplier : 1f;
+            float turnControlMod = mods.HighSpeedTurnControlMultiplier > 0f ? mods.HighSpeedTurnControlMultiplier : 1f;
+            float baseJumpMod = mods.BaseJumpForceMultiplier > 0f ? mods.BaseJumpForceMultiplier : 1f;
+            float airControlMod = mods.AirControlMultiplier > 0f ? mods.AirControlMultiplier : 1f;
+            float airCarryMod = mods.AirDriftCarryMultiplier > 0f ? mods.AirDriftCarryMultiplier : 1f;
+            float flatCoastMod = mods.FlatCoastDragMultiplier > 0f ? mods.FlatCoastDragMultiplier : 1f;
+            float uphillBleedMod = mods.UphillBleedMultiplier > 0f ? mods.UphillBleedMultiplier : 1f;
+            float poleSpeedMod = mods.PoleSlingshotSpeedMultiplier > 0f ? mods.PoleSlingshotSpeedMultiplier : 1f;
+            float poleUpMod = mods.PoleSlingshotUpMultiplier > 0f ? mods.PoleSlingshotUpMultiplier : 1f;
+            float wallMomentumMod = mods.WallRunMomentumMultiplier > 0f ? mods.WallRunMomentumMultiplier : 1f;
+            float wallKickMod = mods.WallKickGainMultiplier > 0f ? mods.WallKickGainMultiplier : 1f;
+            float wallCooldownMod = mods.WallCooldownMultiplier > 0f ? mods.WallCooldownMultiplier : 1f;
+            float landingRecoveryMod = mods.LandingRecoveryMultiplier > 0f ? mods.LandingRecoveryMultiplier : 1f;
+
+            // 1. Speed Poles / Kinetic Rails (VHOLUME — 3D directional launch along yaw + pitch, clamped within global cap)
             bool hasNearPole = FindNearestPole(state.Position, arena.Poles, out SpeedPole nearPole);
             state.NearPoleId = hasNearPole ? nearPole.Id : null;
             bool samePoleReady = state.PoleCooldown <= 0f;
@@ -673,15 +757,19 @@ namespace JungleMomentum.Physics
                 float aimY = Mathf.Sin(state.Pitch);
                 float aimZ = Mathf.Cos(state.Yaw) * cosPitch;
 
+                float poleMaxSpd = Mathf.Min(MaxHorizontalSpeedHardCap, PoleSlingshotMaxSpeed * poleSpeedMod);
+                float poleMinSpd = PoleSlingshotMinSpeed * poleSpeedMod;
+                float poleMult = PoleSlingshotMult * Mathf.Lerp(1f, poleSpeedMod, 0.5f);
                 float launchSpeed = Mathf.Min(
-                    PoleSlingshotMaxSpeed,
-                    Mathf.Max(prevSpeed * PoleSlingshotMult, PoleSlingshotMinSpeed));
+                    poleMaxSpd,
+                    Mathf.Max(prevSpeed * poleMult, poleMinSpd));
                 state.Velocity.x = aimX * launchSpeed;
                 state.Velocity.z = aimZ * launchSpeed;
 
-                float minUp = state.Pitch >= -0.05f ? PoleSlingshotUp : 3.5f;
-                float directedUp = aimY * launchSpeed + PoleSlingshotUpAssist;
-                state.Velocity.y = Mathf.Min(PoleSlingshotMaxUp, Mathf.Max(directedUp, minUp));
+                float minUp = state.Pitch >= -0.05f ? PoleSlingshotUp * poleUpMod : 3.5f;
+                float directedUp = aimY * launchSpeed + PoleSlingshotUpAssist * poleUpMod;
+                float maxPoleUp = Mathf.Min(MaxVerticalLaunchSpeed, PoleSlingshotMaxUp * poleUpMod);
+                state.Velocity.y = Mathf.Min(maxPoleUp, Mathf.Max(directedUp, minUp));
 
                 state.Grounded = false;
                 state.IsSliding = false;
@@ -800,7 +888,9 @@ namespace JungleMomentum.Physics
                         if (!wasWallRunning)
                         {
                             events.WallRunStarted = true;
-                            float boosted = Mathf.Max(tanLen * WallEntrySpeedMult, 11.5f);
+                            float entryMult = WallEntrySpeedMult * wallMomentumMod;
+                            float entryFloor = 11.5f * wallMomentumMod;
+                            float boosted = Mathf.Min(MaxHorizontalSpeedHardCap, Mathf.Max(tanLen * entryMult, entryFloor));
                             state.Velocity.x = (tanX / tanLen) * boosted;
                             state.Velocity.z = (tanZ / tanLen) * boosted;
                         }
@@ -810,8 +900,9 @@ namespace JungleMomentum.Physics
                             state.Velocity.z = tanZ;
                         }
 
-                        if (state.Velocity.y < WallFallClamp)
-                            state.Velocity.y = WallFallClamp;
+                        float wallClamp = WallFallClamp / Mathf.Max(0.75f, wallMomentumMod);
+                        if (state.Velocity.y < wallClamp)
+                            state.Velocity.y = wallClamp;
                     }
                 }
             }
@@ -821,11 +912,17 @@ namespace JungleMomentum.Physics
             {
                 if (state.IsWallRunning)
                 {
-                    state.Velocity.x += state.WallNormal.x * WallJumpOutward;
-                    state.Velocity.z += state.WallNormal.z * WallJumpOutward;
-                    state.Velocity.y = WallJumpUp;
+                    state.Velocity.x += state.WallNormal.x * (WallJumpOutward * wallKickMod);
+                    state.Velocity.z += state.WallNormal.z * (WallJumpOutward * wallKickMod);
+                    if (wallKickMod > 1.001f)
+                    {
+                        float chainFwdBoost = (wallKickMod - 1f) * 8.5f;
+                        state.Velocity.x += Mathf.Sin(state.Yaw) * chainFwdBoost;
+                        state.Velocity.z += Mathf.Cos(state.Yaw) * chainFwdBoost;
+                    }
+                    state.Velocity.y = WallJumpUp * Mathf.Lerp(1f, wallKickMod, 0.45f);
                     state.IsWallRunning = false;
-                    state.WallCooldown = WallCooldownDuration;
+                    state.WallCooldown = WallCooldownDuration * wallCooldownMod;
                     state.JumpBufferTimer = 0f;
                     state.CoyoteTimer = 0f;
                     state.FovPulse = Mathf.Max(state.FovPulse, 6.0f);
@@ -833,7 +930,7 @@ namespace JungleMomentum.Physics
                 }
                 else if (state.CoyoteTimer > 0f)
                 {
-                    state.Velocity.y = JumpForce;
+                    state.Velocity.y = JumpForce * baseJumpMod;
                     state.Grounded = false;
                     state.IsSliding = false;
                     state.CoyoteTimer = 0f;
@@ -869,25 +966,137 @@ namespace JungleMomentum.Physics
                     }
                     else
                     {
-                        ApplyGroundFriction(ref state.Velocity, SlideFriction * mods.SlideFrictionMultiplier, dt);
+                        float slideFric = SlideFriction * mods.SlideFrictionMultiplier;
+                        if (flatCoastMod > 1.001f || flatCoastMod < 0.999f)
+                            slideFric *= Mathf.Lerp(1f, flatCoastMod, 0.45f);
+                        ApplyGroundFriction(ref state.Velocity, slideFric, dt);
                     }
 
                     if (wishMag > 0f)
                     {
-                        AccelerateGround(ref state.Velocity, wishX, wishZ, 4.0f, 4.5f * mods.GroundAccelMultiplier, dt);
+                        AccelerateGround(ref state.Velocity, wishX, wishZ, 4.0f, 4.5f * mods.GroundAccelMultiplier * turnControlMod, dt);
                     }
                 }
                 else
                 {
-                    ApplyGroundFriction(ref state.Velocity, GroundFriction * mods.GroundFrictionMultiplier, dt);
-                    float sprintTop = BaseWalkSpeed * SprintSpeedMultiplier;
+                    float sprintTop = BaseWalkSpeed * SprintSpeedMultiplier * sprintSpeedMod;
+                    float velSpeed = HorizontalSpeed(state.Velocity);
+                    float wishDotVel = velSpeed > 0.25f && wishMag > 0.05f
+                        ? (state.Velocity.x * wishX + state.Velocity.z * wishZ) / velSpeed
+                        : 0f;
+                    bool isBraking = wishMag <= 0.05f || wishDotVel < -0.15f;
+
+                    float effectiveFriction = GroundFriction * mods.GroundFrictionMultiplier;
+                    if (isBraking)
+                        effectiveFriction *= brakingMod;
+                    else if (velSpeed > sprintTop + 0.5f)
+                        effectiveFriction *= Mathf.Lerp(1f, flatCoastMod, Mathf.Clamp01((velSpeed - sprintTop) / 8f));
+
+                    ApplyGroundFriction(ref state.Velocity, effectiveFriction, dt);
+
                     float maxGroundSpeed = state.IsCrouching
                         ? CrouchWalkSpeed
                         : Mathf.Lerp(BaseWalkSpeed, sprintTop, state.SprintBlend);
-                    float groundAccel = GroundAccel * Mathf.Lerp(1f, SprintAccelMultiplier, state.SprintBlend) * mods.GroundAccelMultiplier;
+
+                    // Steep uphill bleed without momentum (Vexa heavy juggernaut downside):
+                    // Limits uphill climb speed & adds downhill gravity drag when climbing from low momentum
+                    float uphillDragBoost = 0f;
+                    if (hasRampSample && uphillBleedMod > 1.001f)
+                    {
+                        float upSpeed = -(state.Velocity.x * rampSample.DownX + state.Velocity.z * rampSample.DownZ);
+                        float wishUp = -(wishX * rampSample.DownX + wishZ * rampSample.DownZ);
+                        if (upSpeed > 0.25f || wishUp > 0.25f)
+                        {
+                            float lowMomentumWeight = 1f - Mathf.Clamp01(velSpeed / 15.0f);
+                            float speedPenalty = Mathf.Clamp((uphillBleedMod - 1f) * rampSample.SlopeSin * 0.92f * lowMomentumWeight, 0f, 0.38f);
+                            maxGroundSpeed *= (1f - speedPenalty);
+                            uphillDragBoost = (uphillBleedMod - 1f) * rampSample.SlopeSin * 26.0f * (0.35f + 0.65f * lowMomentumWeight);
+                        }
+                    }
+
+                    // Differentiate zero-to-cruise startup acceleration per character build
+                    float lowSpeedWeight = 1f - Mathf.Clamp01(velSpeed / 10.5f);
+                    float startAccelCurve = Mathf.Pow(zeroStartMod, 1.65f);
+                    float startAccelFactor = Mathf.Lerp(1f, startAccelCurve, 0.30f + 0.70f * lowSpeedWeight);
+
+                    // Differentiate sharp turning arc at high speed (wide heavy inertia vs razor-tight carve)
+                    float postFricSpeed = HorizontalSpeed(state.Velocity);
+                    float turnFactor = 0f;
+                    float turnCrossAbs = 0f;
+                    float preTurnDirX = 0f;
+                    float preTurnDirZ = 0f;
+                    if (postFricSpeed > 5.0f && wishMag > 0.05f)
+                    {
+                        preTurnDirX = state.Velocity.x / postFricSpeed;
+                        preTurnDirZ = state.Velocity.z / postFricSpeed;
+                        turnCrossAbs = Mathf.Abs(preTurnDirX * wishZ - preTurnDirZ * wishX);
+                        turnFactor = Mathf.Clamp01(turnCrossAbs) * Mathf.Clamp01((postFricSpeed - 5.0f) / 4.5f);
+                    }
+                    float turnAccelScale = Mathf.Lerp(1f, turnControlMod, turnFactor);
+
+                    float groundAccel = GroundAccel * Mathf.Lerp(1f, SprintAccelMultiplier, state.SprintBlend) * mods.GroundAccelMultiplier * startAccelFactor * turnAccelScale;
                     if (wishMag > 0f)
                     {
                         AccelerateGround(ref state.Velocity, wishX, wishZ, maxGroundSpeed * wishMag, groundAccel, dt);
+
+                        // Wide high-speed turn arc for heavy builds (turnControlMod < 1):
+                        // snappy & responsive at low/mid speed (<=5 m/s), wide momentum-preserving arc at high speed (>=9.5 m/s)
+                        if (turnControlMod < 0.999f && postFricSpeed > 5.0f && turnCrossAbs > 0.05f)
+                        {
+                            float postSpd = HorizontalSpeed(state.Velocity);
+                            if (postSpd > 0.1f)
+                            {
+                                float postDirX = state.Velocity.x / postSpd;
+                                float postDirZ = state.Velocity.z / postSpd;
+                                float dot = Mathf.Clamp(preTurnDirX * postDirX + preTurnDirZ * postDirZ, -1f, 1f);
+                                float cross = preTurnDirX * postDirZ - preTurnDirZ * postDirX;
+                                float deltaRad = Mathf.Atan2(cross, dot);
+                                float speedWeight = Mathf.Clamp01((postFricSpeed - 5.0f) / 4.5f);
+                                float maxTurnRad = Mathf.Lerp(6.0f, 1.9f * turnControlMod, speedWeight) * dt;
+                                if (Mathf.Abs(deltaRad) > maxTurnRad)
+                                {
+                                    float clampedRad = Mathf.Sign(deltaRad) * maxTurnRad;
+                                    float cosA = Mathf.Cos(clampedRad);
+                                    float sinA = Mathf.Sin(clampedRad);
+                                    float rotX = preTurnDirX * cosA - preTurnDirZ * sinA;
+                                    float rotZ = preTurnDirX * sinA + preTurnDirZ * cosA;
+                                    // Preserve carving speed instead of stalling to a dead stop during wide turns
+                                    float carveSpd = Mathf.Max(postSpd, Mathf.Min(velSpeed, maxGroundSpeed));
+                                    state.Velocity.x = rotX * carveSpd;
+                                    state.Velocity.z = rotZ * carveSpd;
+                                }
+                            }
+                        }
+                        // Crisp heading redirection for agile builds (turnControlMod > 1) on sharp high-speed turns
+                        else if (turnControlMod > 1.001f && turnFactor > 0.1f && velSpeed > 5.5f)
+                        {
+                            float curSpd = HorizontalSpeed(state.Velocity);
+                            if (curSpd > 0.1f)
+                            {
+                                float curDirX = state.Velocity.x / curSpd;
+                                float curDirZ = state.Velocity.z / curSpd;
+                                float steerBlend = Mathf.Clamp01((turnControlMod - 1f) * 3.4f * turnFactor * dt);
+                                float newDirX = curDirX + (wishX - curDirX) * steerBlend;
+                                float newDirZ = curDirZ + (wishZ - curDirZ) * steerBlend;
+                                float newDirLen = Mathf.Sqrt(newDirX * newDirX + newDirZ * newDirZ);
+                                if (newDirLen > 1e-4f)
+                                {
+                                    state.Velocity.x = (newDirX / newDirLen) * curSpd;
+                                    state.Velocity.z = (newDirZ / newDirLen) * curSpd;
+                                }
+                            }
+                        }
+                    }
+
+                    if (uphillDragBoost > 0f && hasRampSample)
+                    {
+                        float upSpeed = -(state.Velocity.x * rampSample.DownX + state.Velocity.z * rampSample.DownZ);
+                        if (upSpeed > 0.2f)
+                        {
+                            float clampedBleed = Mathf.Min(uphillDragBoost * dt, upSpeed * 0.85f);
+                            state.Velocity.x += rampSample.DownX * clampedBleed;
+                            state.Velocity.z += rampSample.DownZ * clampedBleed;
+                        }
                     }
                 }
             }
@@ -895,21 +1104,69 @@ namespace JungleMomentum.Physics
             {
                 if (wishMag > 0f)
                 {
-                    AccelerateAir(ref state.Velocity, wishX, wishZ, BaseWalkSpeed * wishMag, AirAccel * mods.AirAccelMultiplier, dt);
+                    float effAirWish = MaxAirWishSpeed * Mathf.Lerp(1f, airControlMod, 0.35f);
+                    AccelerateAir(ref state.Velocity, wishX, wishZ, BaseWalkSpeed * wishMag, AirAccel * mods.AirAccelMultiplier * airControlMod, dt, effAirWish);
+
+                    // Razor-sharp mid-air steering redirect for agile builds (Lumi)
+                    if (airControlMod > 1.05f)
+                    {
+                        float airSpd = HorizontalSpeed(state.Velocity);
+                        if (airSpd > 3.5f)
+                        {
+                            float dirX = state.Velocity.x / airSpd;
+                            float dirZ = state.Velocity.z / airSpd;
+                            float crossAbs = Mathf.Abs(dirX * wishZ - dirZ * wishX);
+                            if (crossAbs > 0.12f)
+                            {
+                                float airTurnRate = (airControlMod - 1f) * 2.2f * crossAbs * dt;
+                                float nx = dirX + (wishX - dirX) * Mathf.Clamp01(airTurnRate);
+                                float nz = dirZ + (wishZ - dirZ) * Mathf.Clamp01(airTurnRate);
+                                float nLen = Mathf.Sqrt(nx * nx + nz * nz);
+                                if (nLen > 1e-4f)
+                                {
+                                    state.Velocity.x = (nx / nLen) * airSpd;
+                                    state.Velocity.z = (nz / nLen) * airSpd;
+                                }
+                            }
+                        }
+                    }
+                }
+                else if (airCarryMod < 0.999f)
+                {
+                    // Light agile builds bleed unsteered high-speed air coast slightly faster
+                    float airSpd = HorizontalSpeed(state.Velocity);
+                    if (airSpd > 11.0f)
+                    {
+                        float airDrag = (1f - airCarryMod) * 0.45f * (airSpd - 11.0f) * dt;
+                        float newSpd = Mathf.Max(11.0f, airSpd - airDrag);
+                        float scale = newSpd / airSpd;
+                        state.Velocity.x *= scale;
+                        state.Velocity.z *= scale;
+                    }
                 }
 
                 float baseGrav = Gravity * mods.GravityMultiplier;
+                // Horizontal air drift carry: high-carry drift sprinters (Kora) get subtle aerodynamic glide lift at speed
+                if (!state.IsWallRunning && airCarryMod > 1.001f)
+                {
+                    float airSpd = HorizontalSpeed(state.Velocity);
+                    float carryNorm = Mathf.Clamp01((airSpd - 8.5f) / 11.0f);
+                    float liftReduction = Mathf.Clamp((airCarryMod - 1f) * 0.28f * carryNorm, 0f, 0.075f);
+                    baseGrav *= (1f - liftReduction);
+                }
+
                 float grav = state.IsWallRunning
-                    ? baseGrav * 0.28f
+                    ? baseGrav * (0.28f / Mathf.Max(0.75f, wallMomentumMod))
                     : baseGrav;
 
                 float gravDelta = grav * dt;
                 state.Velocity.y -= gravDelta;
                 events.GravityAppliedThisStep = gravDelta;
 
-                if (state.IsWallRunning && state.Velocity.y < WallFallClamp)
+                float wallClamp = WallFallClamp / Mathf.Max(0.75f, wallMomentumMod);
+                if (state.IsWallRunning && state.Velocity.y < wallClamp)
                 {
-                    state.Velocity.y = WallFallClamp;
+                    state.Velocity.y = wallClamp;
                 }
             }
 
@@ -991,7 +1248,17 @@ namespace JungleMomentum.Physics
             {
                 events.Landed = true;
                 events.ImpactSpeed = Mathf.Abs(prevVy);
+                // Landing speed conservation for planted/heavy builds vs slight landing drift bleed on low-recovery builds
+                if (landingRecoveryMod < 0.999f && !state.IsSliding && events.ImpactSpeed >= 9.0f)
+                {
+                    float bleed = Mathf.Clamp((1f - landingRecoveryMod) * 0.35f, 0f, 0.08f);
+                    state.Velocity.x *= (1f - bleed);
+                    state.Velocity.z *= (1f - bleed);
+                }
             }
+
+            // Anti-cheese deterministic horizontal & vertical velocity cap (with smooth top 4 m/s soft-drag)
+            ApplyVelocityCaps(ref state.Velocity, dt);
 
             // 9. Smooth eye height & procedural camera roll
             float targetEye = state.IsCrouching ? CrouchEyeOffset : StandEyeOffset;

@@ -124,7 +124,3 @@ strip _DistortionFlowTexture1
 strip _HeightMap
 strip _Heightmask
 strip _PPMask
-user afc33f029c0ed9048bc9d7e33ae35b93
-user ce5cdab7ee2725b488fcd4d467eb9fae
-user 8a1a91fda577a9441b3ad028b629018c
-user efb8ad07dbb5ffc4a8b84daa93e5202a

@@ -19,13 +19,25 @@ namespace JungleMomentum.Physics
         public float DampingRatio;
         public float FeedbackStrength;
 
+        // Character build technique multipliers (all default to 1f / 36f ceiling)
+        public float SlamBounceHeightMultiplier;
+        public float SlamBounceHorizMultiplier;
+        public float InertiaWhipBurstMultiplier;
+        public float InertiaWhipSpeedCeiling;
+        public float LandingRecoveryMultiplier;
+
         public static DualMassSettings UnmodifiedZeroFeedback => new DualMassSettings
         {
             UpperTorsoMass = 1f,
             GlutealMass = 1f,
             Stiffness = 90f,
             DampingRatio = 0.5f,
-            FeedbackStrength = 0f
+            FeedbackStrength = 0f,
+            SlamBounceHeightMultiplier = 1f,
+            SlamBounceHorizMultiplier = 1f,
+            InertiaWhipBurstMultiplier = 1f,
+            InertiaWhipSpeedCeiling = KinetaPhysics.MaxHorizontalSpeedHardCap,
+            LandingRecoveryMultiplier = 1f
         };
     }
 
@@ -191,17 +203,28 @@ namespace JungleMomentum.Physics
                 _slamBounceWindow = SlamWindowDuration;
             }
 
+            float slamHeightMod = settings.SlamBounceHeightMultiplier > 0f ? settings.SlamBounceHeightMultiplier : 1f;
+            float slamHorizMod = settings.SlamBounceHorizMultiplier > 0f ? settings.SlamBounceHorizMultiplier : 1f;
+            float whipBurstMod = settings.InertiaWhipBurstMultiplier > 0f ? settings.InertiaWhipBurstMultiplier : 1f;
+            float whipCeiling = settings.InertiaWhipSpeedCeiling > 0f
+                ? Mathf.Min(settings.InertiaWhipSpeedCeiling, KinetaPhysics.MaxHorizontalSpeedHardCap)
+                : KinetaPhysics.MaxHorizontalSpeedHardCap;
+            float landingRecoveryMod = settings.LandingRecoveryMultiplier > 0f ? settings.LandingRecoveryMultiplier : 1f;
+
             // Slam-Bounce: jumping within 160ms of high-speed landing (buffered counts)
+            // Scales the bonus lift above base JumpForce so Slam-Bounce never undershoots a regular jump
             if (moveEvents.Jumped && _slamBounceWindow > 0f)
             {
                 float s = Mathf.Clamp01((settings.GlutealMass - 0.5f) / 1.5f);
-                state.Velocity.y = KinetaPhysics.JumpForce * (1f + 0.6f * s);
-                float horizMult = 1f + 0.2f * s;
+                state.Velocity.y = Mathf.Min(
+                    KinetaPhysics.MaxVerticalLaunchSpeed,
+                    KinetaPhysics.JumpForce * (1f + 0.6f * s * slamHeightMod));
+                float horizMult = 1f + 0.2f * s * slamHorizMod;
                 state.Velocity.x *= horizMult;
                 state.Velocity.z *= horizMult;
                 _slamBounceWindow = 0f;
                 dmEvents.SlamBounceTriggered = true;
-                dmEvents.SlamBounceStrength = s;
+                dmEvents.SlamBounceStrength = Mathf.Clamp01(s * slamHeightMod);
             }
 
             // Speed/input-adaptive stop damping:
@@ -263,7 +286,8 @@ namespace JungleMomentum.Physics
             // Extra gentle horizontal bleed at near-zero stop so hips settle cleanly within ~0.25-0.35s
             if (_stopSettleBlend > 0.35f && state.Grounded)
             {
-                float bleed = Mathf.Exp(-10.5f * _stopSettleBlend * dt);
+                float settleScale = Mathf.Clamp(landingRecoveryMod, 0.85f, 1.4f);
+                float bleed = Mathf.Exp(-10.5f * settleScale * _stopSettleBlend * dt);
                 LowerBody.Offset.x *= bleed;
                 LowerBody.Offset.z *= bleed;
                 LowerBody.Vel.x *= bleed;
@@ -340,9 +364,8 @@ namespace JungleMomentum.Physics
 
                     if (swingingBack && matchingStrafe)
                     {
-                        float whipMult = 1f + 0.05f * settings.UpperTorsoMass;
-                        state.Velocity.x *= whipMult;
-                        state.Velocity.z *= whipMult;
+                        float whipMult = 1f + 0.05f * settings.UpperTorsoMass * whipBurstMod;
+                        ApplyInertiaWhipBoost(ref state.Velocity, whipMult, whipBurstMod, whipCeiling);
                         _whipCooldown = WhipCooldownDuration;
                         _whipArmTimer = 0f;
                         _whipArmSign = 0;
@@ -372,9 +395,8 @@ namespace JungleMomentum.Physics
 
                     if (swingingBack && matchingStrafe)
                     {
-                        float whipMult = 1f + 0.045f * settings.GlutealMass;
-                        state.Velocity.x *= whipMult;
-                        state.Velocity.z *= whipMult;
+                        float whipMult = 1f + 0.045f * settings.GlutealMass * whipBurstMod;
+                        ApplyInertiaWhipBoost(ref state.Velocity, whipMult, whipBurstMod, whipCeiling);
                         _whipCooldown = WhipCooldownDuration;
                         _lowerWhipArmTimer = 0f;
                         _lowerWhipArmSign = 0;
@@ -384,6 +406,9 @@ namespace JungleMomentum.Physics
             }
 
             _prevStrafeSign = curStrafeSign;
+
+            // Enforce deterministic anti-cheese horizontal/vertical velocity caps after all DualMass impulses
+            KinetaPhysics.ApplyVelocityCaps(ref state.Velocity, dt);
 
             // --- 120 Hz PROFILE-SCALED ZZZ SECONDARY MOTION OSCILLATORS (Pure visual/SpringBone driver, 0 velocity feedback) ---
             StepSecondaryOscillators(in state, in moveEvents, in dmEvents, dv, right, subDt, dt);
@@ -397,6 +422,23 @@ namespace JungleMomentum.Physics
             _prevVelocity = state.Velocity;
             _wasGrounded = state.Grounded;
             return dmEvents;
+        }
+
+        private static void ApplyInertiaWhipBoost(ref Vector3 vel, float whipMult, float whipBurstMod, float whipCeiling)
+        {
+            float preSpd = KinetaPhysics.HorizontalSpeed(vel);
+            if (preSpd <= 0.05f) return;
+
+            float targetSpd = preSpd * whipMult;
+            // Top-heavy drift sprinters (whipBurstMod > 1.2) get an extra flat surge floor while staying within global cap
+            if (whipBurstMod > 1.2f)
+                targetSpd = Mathf.Max(targetSpd, preSpd + (whipBurstMod - 1.0f) * 3.2f);
+
+            float clampedTarget = Mathf.Min(targetSpd, Mathf.Max(preSpd, whipCeiling));
+            clampedTarget = Mathf.Min(clampedTarget, KinetaPhysics.MaxHorizontalSpeedHardCap);
+            float scale = clampedTarget / preSpd;
+            vel.x *= scale;
+            vel.z *= scale;
         }
 
         private void StepSecondaryOscillators(

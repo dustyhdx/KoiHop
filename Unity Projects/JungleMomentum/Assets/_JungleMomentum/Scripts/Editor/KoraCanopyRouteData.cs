@@ -7,12 +7,13 @@ namespace JungleMomentum.Editor
 {
     /// <summary>
     /// Single source of truth for Kora's signature route: Emerald Canopy Run.
-    /// Tuned for Hold-to-Sprint + Top-Based (1.9 / 0.7) high-altitude air-carving,
-    /// Inertia Whips, Launch Pads, and soaring Speed Pole chains.
+    /// Zero Jump Pads: 6 full-length high-altitude treetop skyway stages (~1,150 m, ~54-62 s optimal S-Rank)
+    /// built around Kora's Top-Based (1.9 / 0.7) Drift Sprinter physics: high sprint speed (12.8 m/s),
+    /// long aerodynamic air-drift carry, sweeping Inertia Whip slaloms, and soaring Speed Pole sky-chains.
     /// </summary>
     public static class KoraCanopyRouteData
     {
-        public static readonly Vector3 SpawnPos = new Vector3(0f, 34f, -8f);
+        public static readonly Vector3 SpawnPos = new Vector3(0f, 116f, -10f);
         public const float SpawnYawDeg = 0f;
 
         public static void Build(
@@ -23,11 +24,11 @@ namespace JungleMomentum.Editor
         {
             var a = new ArenaGeometry
             {
-                BoundsHalfSize = 320f,
+                BoundsHalfSize = 1400f,
                 HasFloorPlane = false,
                 WallRunnableBounds = false,
                 HasBoundsRect = true,
-                BoundsRect = new BoundsRect { MinX = -70f, MaxX = 70f, MinZ = -30f, MaxZ = 310f }
+                BoundsRect = new BoundsRect { MinX = -105f, MaxX = 105f, MinZ = -40f, MaxZ = 1240f }
             };
 
             var bs = new List<RouteBoxSpec>();
@@ -56,85 +57,133 @@ namespace JungleMomentum.Editor
                 rs.Add(new RouteRampSpec { Ramp = r, Style = style });
             }
 
-            // --- START CANOPY PLATFORM ---
-            AddBox("StartCanopyDeck", -7f, 7f, 32f, 34f, -12f, 0f, false, RouteSurfaceStyle.StoneDeck);
-
-            // --- SECTION 1: EMERALD TREETOP LAUNCH & AIR-CARVE GAP ---
-            // Fast swooping slide/sprint launch ramp -> Launch Pad -> airborne Speed Pole -> CP 1 Canopy Deck
-            AddRamp("K1_CanopySlope", -7f, 7f, 0f, 30f, 26f, 34f, RampRiseDir.NegZ, RouteSurfaceStyle.GoldChute);
-            AddBox("K1_LaunchDeck", -7f, 7f, 24f, 26f, 30f, 40f, false, RouteSurfaceStyle.StoneDeck);
-            a.LaunchPads.Add(new LaunchPad
+            void AddPole(string id, float x, float y, float z, float height = 16f, float radius = 0.40f)
             {
-                Id = "K1_CanopyLaunchPad", X = 0f, Y = 26f, Z = 37f, Radius = 2.8f, ImpulseY = 13.8f, ImpulseX = 0f, ImpulseZ = 11.5f
-            });
+                a.Poles.Add(new SpeedPole { Id = id, X = x, Y = y, Z = z, Height = height, Radius = radius });
+            }
 
-            // Flanking canopy wall-run branches + mid-gap stepping bough + soaring Speed Pole
-            AddBox("K1_CanopyWallL", -9.5f, -8f, 24f, 36f, 42f, 66f, true, RouteSurfaceStyle.MossWallRun);
-            AddBox("K1_CanopyWallR", 8f, 9.5f, 24f, 36f, 42f, 66f, true, RouteSurfaceStyle.MossWallRun);
-            AddBox("K1_MidBough", -4.5f, 4.5f, 22f, 24f, 48f, 58f, false, RouteSurfaceStyle.StoneDeck);
-            a.Poles.Add(new SpeedPole
-            {
-                Id = "K1_SkyPole", X = 0f, Y = 24f, Z = 53f, Height = 14f, Radius = 0.38f
-            });
+            // =========================================================================
+            // START CANOPY PLATFORM (Y = 116, Z = -14..0)
+            // =========================================================================
+            AddBox("StartCanopyDeck", -8.5f, 8.5f, 113.5f, 116f, -14f, 0f, false, RouteSurfaceStyle.StoneDeck);
 
-            AddBox("K1_CP1Deck", -8f, 8f, 24f, 26f, 66f, 84f, false, RouteSurfaceStyle.StoneDeck);
+            // =========================================================================
+            // STAGE 1: EMERALD TREETOP LAUNCH (Z = 0..198, Y = 116 -> 94)
+            // =========================================================================
+            AddRamp("K1_CanopySlope1", -8f, 8f, 0f, 40f, 102f, 116f, RampRiseDir.NegZ, RouteSurfaceStyle.GoldChute);
+            AddBox("K1_LaunchDeck", -8f, 8f, 99.5f, 102f, 40f, 60f, false, RouteSurfaceStyle.StoneDeck);
+            AddPole("K1_SkyPole1", 0f, 102f, 64f, 16f);
 
-            // --- SECTION 2: SKYLINE WHIP SLALOM & TWIN POLE CHAIN ---
-            AddRamp("K2_WhipChute", -8f, 8f, 84f, 114f, 19f, 26f, RampRiseDir.NegZ, RouteSurfaceStyle.GoldChute);
-            AddBox("K2_SlalomDeck", -8f, 8f, 17f, 19f, 114f, 124f, false, RouteSurfaceStyle.StoneDeck);
-            a.LaunchPads.Add(new LaunchPad
-            {
-                Id = "K2_WhipPad", X = 0f, Y = 19f, Z = 121f, Radius = 2.8f, ImpulseY = 13.2f, ImpulseX = 0f, ImpulseZ = 11.0f
-            });
+            AddBox("K1_CanopyWallL", -8.2f, -6.6f, 100f, 114f, 68f, 112f, true, RouteSurfaceStyle.MossWallRun);
+            AddBox("K1_CanopyWallR", 6.6f, 8.2f, 100f, 114f, 68f, 112f, true, RouteSurfaceStyle.MossWallRun);
+            AddBox("K1_MidBough", -5.5f, 5.5f, 98.5f, 101f, 80f, 100f, false, RouteSurfaceStyle.StoneDeck);
+            AddPole("K1_SkyPole2", 0f, 101f, 98f, 16f);
 
-            // Wide air-carving canopy islands with offset Speed Poles for Inertia Whip + Pole chains
-            AddBox("K2_IslandA", -8f, 2f, 17f, 19f, 130f, 144f, false, RouteSurfaceStyle.StoneDeck);
-            a.Poles.Add(new SpeedPole
-            {
-                Id = "K2_PoleLeft", X = -2.5f, Y = 19f, Z = 136f, Height = 14f, Radius = 0.38f
-            });
-            AddBox("K2_IslandB", -2f, 8f, 18f, 20f, 146f, 160f, false, RouteSurfaceStyle.StoneDeck);
-            a.Poles.Add(new SpeedPole
-            {
-                Id = "K2_PoleRight", X = 2.5f, Y = 20f, Z = 152f, Height = 14f, Radius = 0.38f
-            });
-            AddBox("K2_OuterWallL", -10.5f, -9f, 18f, 31f, 126f, 166f, true, RouteSurfaceStyle.MossWallRun);
-            AddBox("K2_OuterWallR", 9f, 10.5f, 18f, 31f, 126f, 166f, true, RouteSurfaceStyle.MossWallRun);
+            AddBox("K1_DriftDeck", -8.5f, 8.5f, 99.5f, 102f, 114f, 138f, false, RouteSurfaceStyle.StoneDeck);
+            AddRamp("K1_Slope2", -8f, 8f, 138f, 174f, 94f, 102f, RampRiseDir.NegZ, RouteSurfaceStyle.GoldChute);
+            AddBox("K1_CP1Deck", -9f, 9f, 91.5f, 94f, 174f, 198f, false, RouteSurfaceStyle.StoneDeck);
 
-            AddBox("K2_CP2Deck", -8f, 8f, 19f, 21f, 164f, 180f, false, RouteSurfaceStyle.StoneDeck);
+            // =========================================================================
+            // STAGE 2: SKYLINE WHIP SLALOM (Z = 198..396, Y = 94 -> 76)
+            // =========================================================================
+            AddRamp("K2_WhipChute", -8.5f, 8.5f, 198f, 236f, 82f, 94f, RampRiseDir.NegZ, RouteSurfaceStyle.GoldChute);
+            AddBox("K2_SlalomEntry", -8.5f, 8.5f, 79.5f, 82f, 236f, 254f, false, RouteSurfaceStyle.StoneDeck);
+            AddPole("K2_EntryPole", 0f, 82f, 258f, 16f);
 
-            // --- SECTION 3: CROWN CANOPY PLUNGE & FINALE SLINGSHOT ---
-            AddRamp("K3_CrownDropRamp", -7f, 7f, 180f, 206f, 10f, 21f, RampRiseDir.NegZ, RouteSurfaceStyle.GoldChute);
-            AddBox("K3_CP3Deck", -7f, 7f, 8f, 10f, 206f, 220f, false, RouteSurfaceStyle.StoneDeck);
-            a.LaunchPads.Add(new LaunchPad
-            {
-                Id = "K3_FinalePad", X = 0f, Y = 10f, Z = 217f, Radius = 2.9f, ImpulseY = 16.0f, ImpulseX = 0f, ImpulseZ = 12.0f
-            });
+            AddBox("K2_IslandLeft1", -11f, 3.5f, 79.5f, 82f, 268f, 296f, false, RouteSurfaceStyle.StoneDeck);
+            AddPole("K2_PoleLeft", -3.0f, 82f, 294f, 16f);
+            AddBox("K2_IslandRight1", -3.5f, 11f, 79.5f, 82f, 304f, 332f, false, RouteSurfaceStyle.StoneDeck);
+            AddPole("K2_PoleRight", 3.0f, 82f, 330f, 16f);
+            AddBox("K2_OuterWallL", -12.8f, -11.2f, 80f, 93f, 264f, 340f, true, RouteSurfaceStyle.MossWallRun);
+            AddBox("K2_OuterWallR", 11.2f, 12.8f, 80f, 93f, 264f, 340f, true, RouteSurfaceStyle.MossWallRun);
 
-            AddBox("K3_FinalWallL", -9.5f, -8f, 10f, 24f, 224f, 254f, true, RouteSurfaceStyle.MossWallRun);
-            AddBox("K3_FinalWallR", 8f, 9.5f, 10f, 24f, 224f, 254f, true, RouteSurfaceStyle.MossWallRun);
-            AddBox("K3_MidCatch", -4.5f, 4.5f, 10f, 12f, 230f, 242f, false, RouteSurfaceStyle.StoneDeck);
-            a.Poles.Add(new SpeedPole
-            {
-                Id = "K3_CrownPole", X = 0f, Y = 12f, Z = 236f, Height = 15f, Radius = 0.40f
-            });
+            AddBox("K2_RejoinBough", -8.5f, 8.5f, 78.5f, 81f, 342f, 362f, false, RouteSurfaceStyle.StoneDeck);
+            AddRamp("K2_ExitSlope", -8f, 8f, 362f, 384f, 76f, 81f, RampRiseDir.NegZ, RouteSurfaceStyle.GoldChute);
+            AddBox("K2_CP2Deck", -9f, 9f, 73.5f, 76f, 384f, 408f, false, RouteSurfaceStyle.StoneDeck);
 
-            // Grand Canopy Finish Terrace
-            AddBox("K3_FinishCanopy", -9f, 9f, 14f, 16f, 250f, 278f, false, RouteSurfaceStyle.StoneDeck);
+            // =========================================================================
+            // STAGE 3: EMERALD WIND BRIDGE (Z = 408..598, Y = 76 -> 64)
+            // =========================================================================
+            AddRamp("K3_WindChute", -8.5f, 8.5f, 408f, 452f, 64f, 76f, RampRiseDir.NegZ, RouteSurfaceStyle.GoldChute);
+            AddBox("K3_WindDeck", -8.5f, 8.5f, 61.5f, 64f, 452f, 470f, false, RouteSurfaceStyle.StoneDeck);
+
+            AddPole("K3_SkyChain1", 0f, 64f, 474f, 16f);
+            AddBox("K3_SteppingBough1", -5.5f, 5.5f, 61.5f, 64f, 490f, 512f, false, RouteSurfaceStyle.StoneDeck);
+            AddPole("K3_SkyChain2", 0f, 64f, 510f, 16f);
+            AddBox("K3_SteppingBough2", -5.5f, 5.5f, 62.5f, 65f, 528f, 550f, false, RouteSurfaceStyle.StoneDeck);
+            AddPole("K3_SkyChain3", 0f, 65f, 548f, 16f);
+
+            AddBox("K3_BridgeWallL", -8.4f, -6.8f, 62f, 76f, 480f, 566f, true, RouteSurfaceStyle.MossWallRun);
+            AddBox("K3_BridgeWallR", 6.8f, 8.4f, 62f, 76f, 480f, 566f, true, RouteSurfaceStyle.MossWallRun);
+
+            AddBox("K3_CP3Deck", -9f, 9f, 63.5f, 66f, 566f, 594f, false, RouteSurfaceStyle.StoneDeck);
+
+            // =========================================================================
+            // STAGE 4: BOUGH DRIFT CORRIDOR (Z = 594..786, Y = 66 -> 46)
+            // =========================================================================
+            AddRamp("K4_DriftChute1", -8f, 8f, 594f, 636f, 54f, 66f, RampRiseDir.NegZ, RouteSurfaceStyle.GoldChute);
+            AddBox("K4_Runway1", -8f, 8f, 51.5f, 54f, 636f, 662f, false, RouteSurfaceStyle.StoneDeck);
+            AddPole("K4_EntryPole", 0f, 54f, 665f, 16f);
+
+            AddBox("K4_TrunkWallL", -7.4f, -5.8f, 52f, 66f, 666f, 712f, true, RouteSurfaceStyle.MossWallRun);
+            AddBox("K4_TrunkWallR", 5.8f, 7.4f, 52f, 66f, 666f, 712f, true, RouteSurfaceStyle.MossWallRun);
+            AddBox("K4_TrunkFloor", -5.8f, 5.8f, 51.5f, 54f, 672f, 704f, false, RouteSurfaceStyle.StoneDeck);
+            AddPole("K4_TrunkPole", 0f, 54f, 702f, 16f);
+
+            AddBox("K4_MidTerrace", -9f, 9f, 51.5f, 54f, 716f, 740f, false, RouteSurfaceStyle.StoneDeck);
+            AddRamp("K4_DriftChute2", -8f, 8f, 740f, 768f, 46f, 54f, RampRiseDir.NegZ, RouteSurfaceStyle.GoldChute);
+            AddBox("K4_CP4Deck", -9f, 9f, 43.5f, 46f, 768f, 794f, false, RouteSurfaceStyle.StoneDeck);
+
+            // =========================================================================
+            // STAGE 5: FLOATING ISLES SKYWAY (Z = 794..974, Y = 46 -> 38)
+            // =========================================================================
+            AddRamp("K5_LaunchSlope", -8f, 8f, 794f, 832f, 36f, 46f, RampRiseDir.NegZ, RouteSurfaceStyle.GoldChute);
+            AddBox("K5_TakeoffDeck", -8f, 8f, 33.5f, 36f, 832f, 850f, false, RouteSurfaceStyle.StoneDeck);
+
+            AddPole("K5_IslePole1", 0f, 36f, 854f, 16f);
+            AddBox("K5_FloatIsle1", -9.5f, 4.0f, 35.5f, 38f, 868f, 894f, false, RouteSurfaceStyle.StoneDeck);
+            AddPole("K5_IslePole2", -2.5f, 38f, 892f, 16f);
+            AddBox("K5_FloatIsle2", -4.0f, 9.5f, 36.5f, 39f, 906f, 934f, false, RouteSurfaceStyle.StoneDeck);
+            AddPole("K5_IslePole3", 2.5f, 39f, 932f, 16f);
+
+            AddBox("K5_FloatWallL", -11.5f, -9.8f, 36f, 50f, 864f, 946f, true, RouteSurfaceStyle.MossWallRun);
+            AddBox("K5_FloatWallR", 9.8f, 11.5f, 36f, 50f, 864f, 946f, true, RouteSurfaceStyle.MossWallRun);
+
+            AddBox("K5_CP5Deck", -9f, 9f, 36.5f, 39f, 946f, 974f, false, RouteSurfaceStyle.StoneDeck);
+
+            // =========================================================================
+            // STAGE 6: CROWN CANOPY FINALE (Z = 974..1176, Y = 39 -> 36)
+            // =========================================================================
+            AddRamp("K6_CrownChute", -8.5f, 8.5f, 974f, 1022f, 25f, 39f, RampRiseDir.NegZ, RouteSurfaceStyle.GoldChute);
+            AddBox("K6_ApproachDeck", -8.5f, 8.5f, 22.5f, 25f, 1022f, 1044f, false, RouteSurfaceStyle.StoneDeck);
+            AddPole("K6_PreCrownPole", 0f, 25f, 1048f, 16f);
+
+            AddBox("K6_FinalWallL", -8.2f, -6.6f, 25f, 41f, 1056f, 1120f, true, RouteSurfaceStyle.MossWallRun);
+            AddBox("K6_FinalWallR", 6.6f, 8.2f, 25f, 41f, 1056f, 1120f, true, RouteSurfaceStyle.MossWallRun);
+            AddBox("K6_MidCatch", -5.5f, 5.5f, 25.5f, 28f, 1064f, 1086f, false, RouteSurfaceStyle.StoneDeck);
+            AddPole("K6_CrownPole1", 0f, 28f, 1084f, 16f);
+            AddBox("K6_CrownBridge", -5.5f, 5.5f, 29.5f, 32f, 1100f, 1118f, false, RouteSurfaceStyle.StoneDeck);
+            AddPole("K6_CrownPole2", 0f, 32f, 1116f, 16f);
+
+            // Unobstructed Sunlit Emerald Finish Canopy Terrace (Y = 36, Z = 1130..1182)
+            AddBox("K6_FinishCanopy", -11.5f, 11.5f, 33f, 36f, 1130f, 1182f, false, RouteSurfaceStyle.StoneDeck);
 
             route = new RouteDefinition
             {
                 routeId = "emerald-canopy-run",
                 routeName = "Emerald Canopy Run",
                 characterId = "kora",
-                parTimeMs = 28000,
-                styleTarget = 1200,
-                voidKillY = -4f,
-                startSectionName = "Section 1 · Emerald Treetop Launch",
+                parTimeMs = 70000,
+                twoStarTimeMs = 96000,
+                styleTarget = 3800,
+                threeStarMinPeakStyleRank = StyleRank.S,
+                threeStarRequiresZeroFalls = true,
+                voidKillY = -12f,
+                startSectionName = "Stage 1 · Emerald Treetop Launch",
                 startGate = new RouteGateData
                 {
-                    TriggerCenter = new Vector3(0f, 36f, 0f),
-                    TriggerHalfExtents = new Vector3(7.5f, 4.0f, 2.0f)
+                    TriggerCenter = new Vector3(0f, 119f, 0f),
+                    TriggerHalfExtents = new Vector3(9.0f, 5.0f, 3.0f)
                 },
                 checkpoints = new[]
                 {
@@ -142,37 +191,57 @@ namespace JungleMomentum.Editor
                     {
                         Index = 0,
                         Label = "CP 1",
-                        SectionName = "Section 2 · Skyline Whip Slalom",
-                        TriggerCenter = new Vector3(0f, 29f, 74f),
-                        TriggerHalfExtents = new Vector3(8.5f, 5.5f, 4.0f),
-                        RespawnPosition = new Vector3(0f, 26f, 72f),
+                        SectionName = "Stage 2 · Skyline Whip Slalom",
+                        TriggerCenter = new Vector3(0f, 98f, 186f),
+                        TriggerHalfExtents = new Vector3(9.5f, 6.5f, 5.0f),
+                        RespawnPosition = new Vector3(0f, 94f, 184f),
                         RespawnYawDeg = 0f
                     },
                     new RouteCheckpointData
                     {
                         Index = 1,
                         Label = "CP 2",
-                        SectionName = "Section 3 · Crown Canopy Finale",
-                        TriggerCenter = new Vector3(0f, 24f, 171f),
-                        TriggerHalfExtents = new Vector3(8.5f, 5.5f, 4.0f),
-                        RespawnPosition = new Vector3(0f, 21f, 169f),
+                        SectionName = "Stage 3 · Emerald Wind Bridge",
+                        TriggerCenter = new Vector3(0f, 80f, 396f),
+                        TriggerHalfExtents = new Vector3(9.5f, 6.5f, 5.0f),
+                        RespawnPosition = new Vector3(0f, 76f, 394f),
                         RespawnYawDeg = 0f
                     },
                     new RouteCheckpointData
                     {
                         Index = 2,
                         Label = "CP 3",
-                        SectionName = "Section 3 · Crown Canopy Finale",
-                        TriggerCenter = new Vector3(0f, 13f, 212f),
-                        TriggerHalfExtents = new Vector3(7.5f, 5.5f, 4.0f),
-                        RespawnPosition = new Vector3(0f, 10f, 210f),
+                        SectionName = "Stage 4 · Bough Drift Corridor",
+                        TriggerCenter = new Vector3(0f, 70f, 580f),
+                        TriggerHalfExtents = new Vector3(9.5f, 6.5f, 5.0f),
+                        RespawnPosition = new Vector3(0f, 66f, 578f),
+                        RespawnYawDeg = 0f
+                    },
+                    new RouteCheckpointData
+                    {
+                        Index = 3,
+                        Label = "CP 4",
+                        SectionName = "Stage 5 · Floating Isles Skyway",
+                        TriggerCenter = new Vector3(0f, 50f, 780f),
+                        TriggerHalfExtents = new Vector3(9.5f, 6.5f, 5.0f),
+                        RespawnPosition = new Vector3(0f, 46f, 778f),
+                        RespawnYawDeg = 0f
+                    },
+                    new RouteCheckpointData
+                    {
+                        Index = 4,
+                        Label = "CP 5",
+                        SectionName = "Stage 6 · Crown Canopy Finale",
+                        TriggerCenter = new Vector3(0f, 43f, 960f),
+                        TriggerHalfExtents = new Vector3(9.5f, 6.5f, 5.0f),
+                        RespawnPosition = new Vector3(0f, 39f, 958f),
                         RespawnYawDeg = 0f
                     }
                 },
                 finishGate = new RouteGateData
                 {
-                    TriggerCenter = new Vector3(0f, 19.5f, 262f),
-                    TriggerHalfExtents = new Vector3(9.5f, 6.0f, 4.0f)
+                    TriggerCenter = new Vector3(0f, 41.5f, 1158f),
+                    TriggerHalfExtents = new Vector3(12.0f, 8.0f, 22.0f)
                 }
             };
         }

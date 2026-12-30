@@ -171,47 +171,18 @@ namespace JungleMomentum.Editor
         {
             var a = new PolishAssets();
 
-            // Generate 3 distinct 512x512 seamless stylized stone albedo + crisp tangent-space normal pairs
-            GenerateCobblestoneTextures(
-                TexDir + "/Tex_TempleCobble_Albedo.png",
-                TexDir + "/Tex_TempleCobble_Normal.png",
-                512,
-                baseStone: new Color(0.56f, 0.54f, 0.49f, 1f),
-                warmStone: new Color(0.66f, 0.61f, 0.52f, 1f),
-                mortarCol: new Color(0.22f, 0.25f, 0.21f, 1f),
-                rows: 6, cols: 4, bevelWidth: 0.085f, seed: 101, normalStrength: 5.8f);
-
-            GenerateCobblestoneTextures(
-                TexDir + "/Tex_CarvedGoldStone_Albedo.png",
-                TexDir + "/Tex_CarvedGoldStone_Normal.png",
-                512,
-                baseStone: new Color(0.76f, 0.66f, 0.45f, 1f),
-                warmStone: new Color(0.86f, 0.74f, 0.48f, 1f),
-                mortarCol: new Color(0.32f, 0.25f, 0.14f, 1f),
-                rows: 4, cols: 4, bevelWidth: 0.075f, seed: 207, normalStrength: 6.2f, carvedInnerGroove: true);
-
-            GenerateCobblestoneTextures(
-                TexDir + "/Tex_Runestone_Albedo.png",
-                TexDir + "/Tex_Runestone_Normal.png",
-                512,
-                baseStone: new Color(0.15f, 0.18f, 0.17f, 1f),
-                warmStone: new Color(0.22f, 0.26f, 0.24f, 1f),
-                mortarCol: new Color(0.08f, 0.11f, 0.10f, 1f),
-                rows: 3, cols: 2, bevelWidth: 0.055f, seed: 313, normalStrength: 5.4f, carvedInnerGroove: true);
-
-            AssetDatabase.Refresh();
-
-            a.CobbleAlbedo = ConfigureTextureImporter(TexDir + "/Tex_TempleCobble_Albedo.png", isNormal: false);
-            a.CobbleNormal = ConfigureTextureImporter(TexDir + "/Tex_TempleCobble_Normal.png", isNormal: true);
-            a.GoldStoneAlbedo = ConfigureTextureImporter(TexDir + "/Tex_CarvedGoldStone_Albedo.png", isNormal: false);
-            a.GoldStoneNormal = ConfigureTextureImporter(TexDir + "/Tex_CarvedGoldStone_Normal.png", isNormal: true);
-            a.RunestoneAlbedo = ConfigureTextureImporter(TexDir + "/Tex_Runestone_Albedo.png", isNormal: false);
-            a.RunestoneNormal = ConfigureTextureImporter(TexDir + "/Tex_Runestone_Normal.png", isNormal: true);
+            // Use the original artist-authored irregular cobblestone / ruin stone textures & 1:1 matched OpenGL normal maps!
+            a.CobbleAlbedo = ConfigureTextureImporter("Assets/AssetPacks-FS/Ruins1_AP4/Textures/Atlas1/AP4_Atlas_1_BaseColor(Alpha-Smoothness).png", isNormal: false);
+            a.CobbleNormal = ConfigureTextureImporter("Assets/AssetPacks-FS/Ruins1_AP4/Textures/Atlas1/AP4_Atlas_1_Normal_OpenGL.png", isNormal: true);
+            a.GoldStoneAlbedo = ConfigureTextureImporter("Assets/AssetPacks-FS/Ruins1_AP4/Textures/Atlas2/AP4_Atlas_2_BaseColor(Alpha-Smoothness).png", isNormal: false);
+            a.GoldStoneNormal = ConfigureTextureImporter("Assets/AssetPacks-FS/Ruins1_AP4/Textures/Atlas2/AP4_Atlas_2_Normal_OpenGL.png", isNormal: true);
+            a.RunestoneAlbedo = a.CobbleAlbedo;
+            a.RunestoneNormal = a.CobbleNormal;
 
             // Build subdivided 32x32 water grid mesh (10x10 units like Unity Plane for drop-in scaling)
             a.WaterGridMesh = CreateOrUpdateWaterGridMesh(32, 10f);
 
-            // World-space triplanar stone shader -> zero UV stretching & crisp normal relief!
+            // World-space triplanar stone shader -> zero UV stretching & crisp 1:1 normal relief!
             Shader stoneSh = Shader.Find("JungleMomentum/StylizedTempleStoneURP");
             if (stoneSh == null)
                 throw new InvalidOperationException("Missing shader 'JungleMomentum/StylizedTempleStoneURP'. Recompile first.");
@@ -219,42 +190,42 @@ namespace JungleMomentum.Editor
             a.HubStoneMat = CreateOrUpdateStoneMaterial(
                 HubMatsDir + "/Mat_HubStone.mat", stoneSh,
                 a.CobbleAlbedo, a.CobbleNormal,
-                baseTint: new Color(0.95f, 0.93f, 0.88f, 1f),
-                shadowTint: new Color(0.46f, 0.54f, 0.66f, 1f),
-                bumpScale: 1.50f, tileScale: 2.8f, smoothness: 0.24f,
-                mossCol: new Color(0.24f, 0.48f, 0.26f, 1f), mossStrength: 0.16f, rimStrength: 0.08f);
+                baseTint: new Color(0.76f, 0.78f, 0.80f, 1f),
+                shadowTint: new Color(0.42f, 0.48f, 0.58f, 1f),
+                bumpScale: 1.25f, tileScale: 5.4f, smoothness: 0.26f,
+                mossCol: new Color(0.24f, 0.44f, 0.28f, 1f), mossStrength: 0.04f, rimStrength: 0.08f);
 
             a.HubWallMat = CreateOrUpdateStoneMaterial(
                 HubMatsDir + "/Mat_HubTempleWall.mat", stoneSh,
                 a.CobbleAlbedo, a.CobbleNormal,
-                baseTint: new Color(0.76f, 0.77f, 0.72f, 1f),
-                shadowTint: new Color(0.40f, 0.48f, 0.60f, 1f),
-                bumpScale: 1.45f, tileScale: 2.6f, smoothness: 0.20f,
-                mossCol: new Color(0.22f, 0.46f, 0.24f, 1f), mossStrength: 0.22f, rimStrength: 0.06f);
+                baseTint: new Color(0.62f, 0.65f, 0.68f, 1f),
+                shadowTint: new Color(0.36f, 0.42f, 0.52f, 1f),
+                bumpScale: 1.30f, tileScale: 5.2f, smoothness: 0.22f,
+                mossCol: new Color(0.24f, 0.44f, 0.28f, 1f), mossStrength: 0.07f, rimStrength: 0.06f);
 
             a.HubGoldMat = CreateOrUpdateStoneMaterial(
                 HubMatsDir + "/Mat_HubGold.mat", stoneSh,
-                a.GoldStoneAlbedo, a.GoldStoneNormal,
-                baseTint: new Color(1.00f, 0.94f, 0.78f, 1f),
-                shadowTint: new Color(0.58f, 0.48f, 0.36f, 1f),
-                bumpScale: 1.40f, tileScale: 2.4f, smoothness: 0.32f,
-                mossCol: new Color(0.36f, 0.50f, 0.24f, 1f), mossStrength: 0.06f, rimStrength: 0.14f);
+                a.CobbleAlbedo, a.CobbleNormal,
+                baseTint: new Color(0.95f, 0.90f, 0.78f, 1f),
+                shadowTint: new Color(0.54f, 0.50f, 0.44f, 1f),
+                bumpScale: 1.22f, tileScale: 5.2f, smoothness: 0.30f,
+                mossCol: new Color(0.24f, 0.44f, 0.28f, 1f), mossStrength: 0.02f, rimStrength: 0.12f);
 
             a.RunestoneMat = CreateOrUpdateStoneMaterial(
                 EnvMatsDir + "/Mat_RunestoneCarved.mat", stoneSh,
                 a.RunestoneAlbedo, a.RunestoneNormal,
-                baseTint: new Color(0.88f, 0.94f, 0.90f, 1f),
-                shadowTint: new Color(0.26f, 0.34f, 0.38f, 1f),
-                bumpScale: 1.50f, tileScale: 1.6f, smoothness: 0.22f,
-                mossCol: new Color(0.20f, 0.48f, 0.30f, 1f), mossStrength: 0.25f, rimStrength: 0.12f);
+                baseTint: new Color(0.28f, 0.33f, 0.32f, 1f),
+                shadowTint: new Color(0.14f, 0.19f, 0.22f, 1f),
+                bumpScale: 1.25f, tileScale: 3.4f, smoothness: 0.22f,
+                mossCol: new Color(0.24f, 0.44f, 0.28f, 1f), mossStrength: 0.12f, rimStrength: 0.12f);
 
             a.PoolBedMat = CreateOrUpdateStoneMaterial(
                 EnvMatsDir + "/Mat_PoolBedMossy.mat", stoneSh,
                 a.CobbleAlbedo, a.CobbleNormal,
-                baseTint: new Color(0.36f, 0.46f, 0.42f, 1f),
-                shadowTint: new Color(0.18f, 0.30f, 0.34f, 1f),
-                bumpScale: 1.35f, tileScale: 2.2f, smoothness: 0.35f,
-                mossCol: new Color(0.14f, 0.42f, 0.30f, 1f), mossStrength: 0.35f, rimStrength: 0.02f);
+                baseTint: new Color(0.36f, 0.46f, 0.44f, 1f),
+                shadowTint: new Color(0.18f, 0.28f, 0.32f, 1f),
+                bumpScale: 1.20f, tileScale: 4.5f, smoothness: 0.34f,
+                mossCol: new Color(0.24f, 0.44f, 0.28f, 1f), mossStrength: 0.22f, rimStrength: 0.02f);
 
             // Upgraded Depth + Opaque + Caustics + Shore Foam Water Materials
             a.HubWaterMat = UpdateWaterMaterial(

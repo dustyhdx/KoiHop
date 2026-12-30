@@ -60,8 +60,50 @@ namespace JungleMomentum.Player
         private float _shockwaveTimer;
         private bool _isFirstPerson;
         private bool _isDatePoseMode;
+        private bool _isWipeoutFrozen;
         private bool _wasGrounded = true;
         private int _jumpLeadSign = 1; // +1 = left leg leads, -1 = right leg leads
+
+        // Section 3: 2D-on-3D Animation Principles (visual-only anticipation, pose holds, micro eye liveliness)
+        private float _sprintAnticLean;
+        private float _whipLeanLag;
+        private float _poseHoldTimer;
+        private float _postHoldSnapBoostTimer;
+        private float _poleStretchPulse;
+        private float _blinkCountdown = 3.2f;
+        private float _blinkPhase;
+        private float _impactBlinkTimer;
+        private Vector2 _eyeReboundOffsetDeg;
+        private Vector2 _eyeReboundVelDeg;
+        private Quaternion _lEyeBindRot = Quaternion.identity;
+        private Quaternion _rEyeBindRot = Quaternion.identity;
+        private VrmExpressionMood _currentMood = VrmExpressionMood.Neutral;
+        private float _currentMoodWeight;
+        private DateExpressionTag _currentDateExpression = DateExpressionTag.Neutral;
+        private float _dateTalkHeadPulse;
+        private float _dateGestureSign = 1f;
+
+        // Smooth VRM 1.0 expression blending + Date Scene micro-posture & gaze cues
+        private float _targetNeutralW, _currNeutralW;
+        private float _targetHappyW, _currHappyW;
+        private float _targetAngryW, _currAngryW;
+        private float _targetSadW, _currSadW;
+        private float _targetRelaxedW, _currRelaxedW;
+        private float _targetSurprisedW, _currSurprisedW;
+        private float _targetBlushW, _currBlushW;
+        private Vector3 _dateHeadEulerTarget;
+        private Vector3 _dateHeadEulerCurrent;
+        private Vector2 _dateEyeGazeTargetDeg;
+        private Vector2 _dateEyeGazeCurrentDeg;
+        private bool _hasCustomBlushPreset;
+        private ExpressionKey _customBlushKey;
+        private SkinnedMeshRenderer _faceMeshRenderer;
+        private int _faceBlushBlendShapeIndex = -1;
+        private bool _blushLookupDone;
+
+        public DateExpressionTag CurrentDateExpression => _currentDateExpression;
+        public Vector3 CurrentDateHeadEuler => _dateHeadEulerCurrent;
+        public Vector2 CurrentDateEyeGazeDeg => _dateEyeGazeCurrentDeg;
 
         // Smoothly slerped live bone rotations so transitions between run, rising, apex, falling, and landing never snap
         private bool _poseInitialized;
@@ -114,6 +156,8 @@ namespace JungleMomentum.Player
         private Transform _rightLowerLeg;
         private Transform _leftFoot;
         private Transform _rightFoot;
+        private Transform _leftEye;
+        private Transform _rightEye;
 
         // 15 finger bones per hand: [finger 0..4 (Thumb,Index,Middle,Ring,Little) * 3 (Prox,Inter,Distal)]
         private readonly Transform[] _leftFingerBones = new Transform[15];
@@ -188,6 +232,8 @@ namespace JungleMomentum.Player
         private Vector3 _lowerEventKick;
         private float _whipEventKick;
         private float _latestSpringLoad;
+        private float _headLookYawDeg;
+        private float _headLookPitchDeg;
         private float _latestSpeed;
         private float _latestSquashScaleY = 1f;
 
@@ -277,6 +323,8 @@ namespace JungleMomentum.Player
             CacheBonesAndMaterials();
         }
 
+        public override float CurrentModelYawDeg => _modelYawDeg;
+
         public override void ApplyProfile(CharacterPhysicsProfile profile, float initialYawDeg)
         {
             _profile = profile;
@@ -292,11 +340,51 @@ namespace JungleMomentum.Player
             _isDatePoseMode = active;
             if (active)
             {
+                _isWipeoutFrozen = false;
                 SetFirstPersonHeadHidden(false);
                 _slamImpactHoldTimer = 0f;
                 _slamImpactBlend = 0f;
                 _slideBlend = 0f;
                 _airBlend = 0f;
+                _poseHoldTimer = 0f;
+                EnsureBlushSupportCached();
+            }
+            else
+            {
+                _dateHeadEulerTarget = Vector3.zero;
+                _dateEyeGazeTargetDeg = Vector2.zero;
+                _targetNeutralW = 0f;
+                _targetHappyW = 0f;
+                _targetAngryW = 0f;
+                _targetSadW = 0f;
+                _targetRelaxedW = 0f;
+                _targetSurprisedW = 0f;
+                _targetBlushW = 0f;
+                _currentDateExpression = DateExpressionTag.Neutral;
+                ApplyExpressionWeightsImmediate();
+            }
+        }
+
+        /// <summary>
+        /// Triggers a gentle expressive head-tilt/breathing nod when advancing Date Scene dialogue beats.
+        /// </summary>
+        public void PulseDateGesture(float strength = 1f)
+        {
+            _dateTalkHeadPulse = Mathf.Clamp(strength, 0.35f, 1.35f);
+            _dateGestureSign = -_dateGestureSign;
+        }
+
+        /// <summary>
+        /// Freezes the rig's visual pose cleanly for the ZZZ-style Wipeout finish freeze frame
+        /// without affecting any simulation state.
+        /// </summary>
+        public void SetWipeoutPoseFrozen(bool frozen)
+        {
+            _isWipeoutFrozen = frozen;
+            if (frozen)
+            {
+                SetFirstPersonHeadHidden(false);
+                _impactBlinkTimer = 0f;
             }
         }
 
@@ -327,6 +415,29 @@ namespace JungleMomentum.Player
             }
         }
 
+        public override bool TryGetFirstPersonEyeAnchor(out Vector3 eyePos, out Vector3 headUp, out Vector3 headForward)
+        {
+            if (!_bonesCached) CacheBonesAndMaterials();
+
+            if (_leftEye != null && _rightEye != null)
+            {
+                eyePos = 0.5f * (_leftEye.position + _rightEye.position);
+                headUp = _head != null ? _head.up : Vector3.up;
+                headForward = _head != null ? _head.forward : (yawRoot != null ? yawRoot.forward : transform.forward);
+                return true;
+            }
+
+            if (_head != null)
+            {
+                eyePos = _head.position + _head.up * 0.065f;
+                headUp = _head.up;
+                headForward = _head.forward;
+                return true;
+            }
+
+            return base.TryGetFirstPersonEyeAnchor(out eyePos, out headUp, out headForward);
+        }
+
         public override void NotifySlamImpact(float impactSpeed)
         {
             _slamImpactHoldTimer = 0.24f;
@@ -339,6 +450,9 @@ namespace JungleMomentum.Player
             float impactScale = Mathf.Clamp(impactSpeed / 14f, 0.65f, 1.55f);
             _upperEventKick += Vector3.down * (1.15f * impactScale * Mathf.Lerp(0.25f, 1.45f, uNorm));
             _lowerEventKick += Vector3.down * (1.25f * impactScale * Mathf.Lerp(0.25f, 1.50f, lNorm));
+            // Brief impact squint/blink + downward eye settle rebound
+            _impactBlinkTimer = Mathf.Max(_impactBlinkTimer, 0.14f);
+            _eyeReboundVelDeg += new Vector2(0f, -38f * Mathf.Clamp01(impactSpeed / 18f));
         }
 
         public override void NotifyJumpImpulse(bool isSlamBounce, float slamStrength)
@@ -349,7 +463,33 @@ namespace JungleMomentum.Player
             _upperEventKick += Vector3.down * (0.95f * boost * Mathf.Lerp(0.22f, 1.45f, uNorm));
             _lowerEventKick += Vector3.down * (0.85f * boost * Mathf.Lerp(0.22f, 1.45f, lNorm));
             if (isSlamBounce)
-                _reboundStretchPulse = Mathf.Max(_reboundStretchPulse, 0.16f);
+            {
+                // Crisp vertical elongation + 2-3 frame visual pose-hold feel on big Slam-Bounce release
+                _reboundStretchPulse = Mathf.Max(_reboundStretchPulse, 0.125f);
+                _poseHoldTimer = Mathf.Max(_poseHoldTimer, 0.046f);
+                _postHoldSnapBoostTimer = 0.20f;
+                _impactBlinkTimer = Mathf.Max(_impactBlinkTimer, 0.12f);
+                _eyeReboundVelDeg += new Vector2(0f, 44f);
+            }
+            else
+            {
+                // Restrained stretch on regular jump launch
+                _reboundStretchPulse = Mathf.Max(_reboundStretchPulse, 0.075f);
+            }
+        }
+
+        public override void NotifyPoleLaunch(float launchSpeed)
+        {
+            float uNorm = _profile != null ? Mathf.Clamp01((_profile.upperTorsoMass - 0.5f) / 1.5f) : 0.5f;
+            float lNorm = _profile != null ? Mathf.Clamp01((_profile.glutealMass - 0.5f) / 1.5f) : 0.5f;
+            _upperEventKick += new Vector3(0f, -0.75f, -0.95f) * Mathf.Lerp(0.25f, 1.35f, uNorm);
+            _lowerEventKick += new Vector3(0f, -0.65f, -0.85f) * Mathf.Lerp(0.25f, 1.35f, lNorm);
+            // Crisp elongation + 3-frame heroic pose hold + micro eye settle rebound on Speed Pole slingshot!
+            _poleStretchPulse = Mathf.Max(_poleStretchPulse, 0.13f);
+            _poseHoldTimer = Mathf.Max(_poseHoldTimer, 0.052f);
+            _postHoldSnapBoostTimer = 0.22f;
+            _impactBlinkTimer = Mathf.Max(_impactBlinkTimer, 0.15f);
+            _eyeReboundVelDeg += new Vector2(UnityEngine.Random.Range(-14f, 14f), 48f);
         }
 
         public override void NotifyLandImpulse(float impactSpeed)
@@ -359,6 +499,8 @@ namespace JungleMomentum.Player
             float imp = Mathf.Clamp(impactSpeed / 13f, 0.35f, 1.45f);
             _upperEventKick += Vector3.down * (0.90f * imp * Mathf.Lerp(0.22f, 1.40f, uNorm));
             _lowerEventKick += Vector3.down * (0.95f * imp * Mathf.Lerp(0.22f, 1.45f, lNorm));
+            if (impactSpeed >= 10f)
+                _eyeReboundVelDeg += new Vector2(0f, -24f);
         }
 
         public override void NotifySprintChanged(bool sprintStarted)
@@ -369,6 +511,8 @@ namespace JungleMomentum.Player
             float dirY = sprintStarted ? 0.35f : -0.35f;
             _upperEventKick += new Vector3(0f, dirY, dirZ) * Mathf.Lerp(0.20f, 1.35f, uNorm);
             _lowerEventKick += new Vector3(0f, dirY * 0.8f, dirZ * 0.9f) * Mathf.Lerp(0.20f, 1.35f, lNorm);
+            // Snappy 2D anticipation / check-lean lag on sudden Shift sprint starts & stops
+            _sprintAnticLean = sprintStarted ? 1.0f : -0.82f;
         }
 
         public override void NotifyInertiaWhip(float lateralSign)
@@ -376,40 +520,269 @@ namespace JungleMomentum.Player
             float uNorm = _profile != null ? Mathf.Clamp01((_profile.upperTorsoMass - 0.5f) / 1.5f) : 0.5f;
             float lNorm = _profile != null ? Mathf.Clamp01((_profile.glutealMass - 0.5f) / 1.5f) : 0.5f;
             _whipEventKick = Mathf.Clamp(-lateralSign * 1.25f, -1.5f, 1.5f);
+            _whipLeanLag = Mathf.Clamp(lateralSign * 1.15f, -1.35f, 1.35f);
             _upperEventKick += new Vector3(-lateralSign * 1.20f, 0.45f, 0f) * Mathf.Lerp(0.25f, 1.45f, uNorm);
             _lowerEventKick += new Vector3(-lateralSign * 1.05f, 0.35f, 0f) * Mathf.Lerp(0.25f, 1.45f, lNorm);
+            _eyeReboundVelDeg += new Vector2(lateralSign * 32f, 0f);
         }
 
         public override void TriggerSlamShockwave(Vector3 worldPos, Color accentColor)
         {
-            if (shockwaveRing == null) return;
-            shockwaveRing.gameObject.SetActive(true);
-            shockwaveRing.position = worldPos + Vector3.up * 0.06f;
-            shockwaveRing.localScale = new Vector3(0.6f, 0.04f, 0.6f);
-            _shockwaveTimer = 0.42f;
-            UpdateShockwaveVisual(accentColor, 0f);
+            // Flat circular ring decal intentionally retired in favor of KineticVfxController's
+            // layered air-pressure shimmer waves, ground-skimming dust, and micro camera vibration.
+            if (shockwaveRing != null && shockwaveRing.gameObject.activeSelf)
+                shockwaveRing.gameObject.SetActive(false);
+            _shockwaveTimer = 0f;
         }
 
         public override void SetExpression(VrmExpressionMood mood, float weight = 1f)
+        {
+            _currentMood = mood;
+            _currentMoodWeight = Mathf.Clamp01(weight);
+
+            _targetNeutralW = 0f;
+            _targetHappyW = 0f;
+            _targetAngryW = 0f;
+            _targetSadW = 0f;
+            _targetRelaxedW = 0f;
+            _targetSurprisedW = 0f;
+            _targetBlushW = 0f;
+            _dateHeadEulerTarget = Vector3.zero;
+            _dateEyeGazeTargetDeg = Vector2.zero;
+
+            switch (mood)
+            {
+                case VrmExpressionMood.Happy:
+                    _targetHappyW = _currentMoodWeight;
+                    _currentDateExpression = DateExpressionTag.Smile;
+                    break;
+                case VrmExpressionMood.Surprised:
+                    _targetSurprisedW = _currentMoodWeight;
+                    _currentDateExpression = DateExpressionTag.Surprised;
+                    break;
+                case VrmExpressionMood.Annoyed:
+                    _targetAngryW = _currentMoodWeight;
+                    _currentDateExpression = DateExpressionTag.Annoyed;
+                    break;
+                default:
+                    _targetNeutralW = _currentMoodWeight;
+                    _currentDateExpression = DateExpressionTag.Neutral;
+                    break;
+            }
+
+            if (!_isDatePoseMode)
+            {
+                ApplyExpressionWeightsImmediate();
+            }
+        }
+
+        /// <summary>
+        /// Maps all 8 dating-script expression tags onto VRM 1.0 Runtime Expressions with smooth blending
+        /// and subtle micro-posture head-tilt + eye-gaze cues so every tag reads clearly on the character's face.
+        /// </summary>
+        public override void SetDateExpression(DateExpressionTag tag, float intensity = 1f, bool immediate = false)
+        {
+            EnsureBlushSupportCached();
+            float k = Mathf.Clamp01(intensity);
+            _currentDateExpression = tag;
+
+            _targetNeutralW = 0f;
+            _targetHappyW = 0f;
+            _targetAngryW = 0f;
+            _targetSadW = 0f;
+            _targetRelaxedW = 0f;
+            _targetSurprisedW = 0f;
+            _targetBlushW = 0f;
+            _dateHeadEulerTarget = Vector3.zero;
+            _dateEyeGazeTargetDeg = Vector2.zero;
+
+            switch (tag)
+            {
+                case DateExpressionTag.Smile:
+                    _targetHappyW = 0.68f * k;
+                    _targetRelaxedW = 0.18f * k;
+                    _dateHeadEulerTarget = new Vector3(-1.8f, 0f, 1.8f);
+                    _dateEyeGazeTargetDeg = Vector2.zero;
+                    _currentMood = VrmExpressionMood.Happy;
+                    _currentMoodWeight = _targetHappyW;
+                    break;
+
+                case DateExpressionTag.Smirk:
+                    // Subtle half-happy + confident slight head tilt & sidelong gaze
+                    _targetHappyW = 0.36f * k;
+                    _targetRelaxedW = 0.16f * k;
+                    _dateHeadEulerTarget = new Vector3(-2.2f, -4.5f, 4.8f);
+                    _dateEyeGazeTargetDeg = new Vector2(3.0f, 0.5f);
+                    _currentMood = VrmExpressionMood.Happy;
+                    _currentMoodWeight = _targetHappyW;
+                    break;
+
+                case DateExpressionTag.Annoyed:
+                    // Mild angry / narrowed gaze + stern slight chin tuck
+                    _targetAngryW = 0.58f * k;
+                    _dateHeadEulerTarget = new Vector3(2.8f, 3.0f, -2.5f);
+                    _dateEyeGazeTargetDeg = new Vector2(-2.2f, -1.0f);
+                    _currentMood = VrmExpressionMood.Annoyed;
+                    _currentMoodWeight = _targetAngryW;
+                    break;
+
+                case DateExpressionTag.Blush:
+                    // Soft shy expression: trigger blush blendshape/preset if available + warm flustered look-away head tilt & gaze
+                    _targetBlushW = 0.85f * k;
+                    _targetRelaxedW = 0.42f * k;
+                    _targetSurprisedW = 0.24f * k;
+                    _targetHappyW = 0.18f * k;
+                    _dateHeadEulerTarget = new Vector3(4.5f, 8.5f, -5.8f);
+                    _dateEyeGazeTargetDeg = new Vector2(-6.5f, -3.5f);
+                    _currentMood = VrmExpressionMood.Surprised;
+                    _currentMoodWeight = 0.35f * k;
+                    break;
+
+                case DateExpressionTag.Surprised:
+                    _targetSurprisedW = 0.74f * k;
+                    _dateHeadEulerTarget = new Vector3(-2.8f, 0f, 0f);
+                    _dateEyeGazeTargetDeg = new Vector2(0f, 1.0f);
+                    _currentMood = VrmExpressionMood.Surprised;
+                    _currentMoodWeight = _targetSurprisedW;
+                    break;
+
+                case DateExpressionTag.Soft:
+                    // Warm relaxed expression + gentle affectionate head tilt
+                    _targetRelaxedW = 0.68f * k;
+                    _targetHappyW = 0.24f * k;
+                    _dateHeadEulerTarget = new Vector3(2.2f, -2.0f, 5.5f);
+                    _dateEyeGazeTargetDeg = new Vector2(1.2f, -0.5f);
+                    _currentMood = VrmExpressionMood.Happy;
+                    _currentMoodWeight = 0.35f * k;
+                    break;
+
+                case DateExpressionTag.Spacey:
+                    // Distant/unfocused gaze + gentle upward/side glance
+                    _targetRelaxedW = 0.34f * k;
+                    _targetNeutralW = 0.28f * k;
+                    _dateHeadEulerTarget = new Vector3(-4.8f, -9.5f, -3.2f);
+                    _dateEyeGazeTargetDeg = new Vector2(6.8f, 4.2f);
+                    _currentMood = VrmExpressionMood.Neutral;
+                    _currentMoodWeight = _targetNeutralW;
+                    break;
+
+                default: // DateExpressionTag.Neutral
+                    _targetNeutralW = 0.25f * k;
+                    _targetRelaxedW = 0.14f * k;
+                    _dateHeadEulerTarget = Vector3.zero;
+                    _dateEyeGazeTargetDeg = Vector2.zero;
+                    _currentMood = VrmExpressionMood.Neutral;
+                    _currentMoodWeight = _targetNeutralW;
+                    break;
+            }
+
+            if (immediate || !_isDatePoseMode)
+            {
+                ApplyExpressionWeightsImmediate();
+            }
+        }
+
+        private void EnsureBlushSupportCached()
+        {
+            if (_blushLookupDone || vrmInstance == null) return;
+            _blushLookupDone = true;
+            _hasCustomBlushPreset = false;
+            _faceBlushBlendShapeIndex = -1;
+
+            if (vrmInstance.Vrm != null && vrmInstance.Vrm.Expression != null && vrmInstance.Vrm.Expression.CustomClips != null)
+            {
+                var customClips = vrmInstance.Vrm.Expression.CustomClips;
+                for (int i = 0; i < customClips.Count; i++)
+                {
+                    var c = customClips[i];
+                    if (c == null || string.IsNullOrEmpty(c.name)) continue;
+                    string lower = c.name.ToLowerInvariant();
+                    if (lower.Contains("blush") || lower.Contains("cheek") || lower.Contains("shy"))
+                    {
+                        _customBlushKey = ExpressionKey.CreateCustom(c.name);
+                        _hasCustomBlushPreset = true;
+                        break;
+                    }
+                }
+            }
+
+            SkinnedMeshRenderer[] smrs = vrmInstance.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            for (int i = 0; i < smrs.Length; i++)
+            {
+                if (smrs[i] == null || smrs[i].sharedMesh == null) continue;
+                if (smrs[i].name.IndexOf("Face", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    _faceMeshRenderer = smrs[i];
+                    Mesh m = smrs[i].sharedMesh;
+                    for (int b = 0; b < m.blendShapeCount; b++)
+                    {
+                        string bn = m.GetBlendShapeName(b).ToLowerInvariant();
+                        if (bn.Contains("blush") || bn.Contains("cheek") || bn.Contains("tereru"))
+                        {
+                            _faceBlushBlendShapeIndex = b;
+                            break;
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+
+        private void ApplyExpressionWeightsImmediate()
+        {
+            _currNeutralW = _targetNeutralW;
+            _currHappyW = _targetHappyW;
+            _currAngryW = _targetAngryW;
+            _currSadW = _targetSadW;
+            _currRelaxedW = _targetRelaxedW;
+            _currSurprisedW = _targetSurprisedW;
+            _currBlushW = _targetBlushW;
+            _dateHeadEulerCurrent = _isDatePoseMode ? _dateHeadEulerTarget : Vector3.zero;
+            _dateEyeGazeCurrentDeg = _isDatePoseMode ? _dateEyeGazeTargetDeg : Vector2.zero;
+            PushExpressionWeightsToVrm();
+        }
+
+        private void UpdateExpressionBlending(float dt)
+        {
+            float blendT = 1f - Mathf.Exp(-8.5f * dt);
+            _currNeutralW = Mathf.Lerp(_currNeutralW, _targetNeutralW, blendT);
+            _currHappyW = Mathf.Lerp(_currHappyW, _targetHappyW, blendT);
+            _currAngryW = Mathf.Lerp(_currAngryW, _targetAngryW, blendT);
+            _currSadW = Mathf.Lerp(_currSadW, _targetSadW, blendT);
+            _currRelaxedW = Mathf.Lerp(_currRelaxedW, _targetRelaxedW, blendT);
+            _currSurprisedW = Mathf.Lerp(_currSurprisedW, _targetSurprisedW, blendT);
+            _currBlushW = Mathf.Lerp(_currBlushW, _targetBlushW, blendT);
+
+            Vector3 headTarget = _isDatePoseMode ? _dateHeadEulerTarget : Vector3.zero;
+            Vector2 eyeTarget = _isDatePoseMode ? _dateEyeGazeTargetDeg : Vector2.zero;
+            float postureT = 1f - Mathf.Exp(-6.5f * dt);
+            _dateHeadEulerCurrent = Vector3.Lerp(_dateHeadEulerCurrent, headTarget, postureT);
+            _dateEyeGazeCurrentDeg = Vector2.Lerp(_dateEyeGazeCurrentDeg, eyeTarget, postureT);
+
+            PushExpressionWeightsToVrm();
+        }
+
+        private void PushExpressionWeightsToVrm()
         {
             if (vrmInstance == null || vrmInstance.Runtime == null || vrmInstance.Runtime.Expression == null)
                 return;
 
             var expr = vrmInstance.Runtime.Expression;
-            expr.SetWeight(ExpressionKey.Neutral, 0f);
-            expr.SetWeight(ExpressionKey.Happy, 0f);
-            expr.SetWeight(ExpressionKey.Surprised, 0f);
-            expr.SetWeight(ExpressionKey.Angry, 0f);
+            expr.SetWeight(ExpressionKey.Neutral, _currNeutralW);
+            expr.SetWeight(ExpressionKey.Happy, _currHappyW);
+            expr.SetWeight(ExpressionKey.Angry, _currAngryW);
+            expr.SetWeight(ExpressionKey.Sad, _currSadW);
+            expr.SetWeight(ExpressionKey.Relaxed, _currRelaxedW);
+            expr.SetWeight(ExpressionKey.Surprised, _currSurprisedW);
 
-            ExpressionKey key = mood switch
+            if (_hasCustomBlushPreset)
             {
-                VrmExpressionMood.Happy => ExpressionKey.Happy,
-                VrmExpressionMood.Surprised => ExpressionKey.Surprised,
-                VrmExpressionMood.Annoyed => ExpressionKey.Angry,
-                _ => ExpressionKey.Neutral
-            };
-
-            expr.SetWeight(key, Mathf.Clamp01(weight));
+                expr.SetWeight(_customBlushKey, _currBlushW);
+            }
+            else if (_faceMeshRenderer != null && _faceBlushBlendShapeIndex >= 0)
+            {
+                _faceMeshRenderer.SetBlendShapeWeight(_faceBlushBlendShapeIndex, _currBlushW * 100f);
+            }
         }
 
         public override void UpdateRig(
@@ -506,18 +879,29 @@ namespace JungleMomentum.Player
 
             _slamSquashImpulse = Mathf.MoveTowards(_slamSquashImpulse, 0f, dt * 4.5f);
             _reboundStretchPulse = Mathf.Lerp(_reboundStretchPulse, 0f, 1f - Mathf.Exp(-14f * dt));
+            _poleStretchPulse = Mathf.Lerp(_poleStretchPulse, 0f, 1f - Mathf.Exp(-11f * dt));
             _landingCompressTimer = Mathf.Max(0f, _landingCompressTimer - dt);
+            _sprintAnticLean = Mathf.Lerp(_sprintAnticLean, 0f, 1f - Mathf.Exp(-10.5f * dt));
+            _whipLeanLag = Mathf.Lerp(_whipLeanLag, 0f, 1f - Mathf.Exp(-9.5f * dt));
+            _poseHoldTimer = Mathf.Max(0f, _poseHoldTimer - Time.unscaledDeltaTime);
+            _postHoldSnapBoostTimer = Mathf.Max(0f, _postHoldSnapBoostTimer - dt);
 
-            // 1. Model yaw turns at 14/T rad/s (never smooths mouse look)
-            float targetYawDeg = state.Yaw * Mathf.Rad2Deg;
-            if (!isFirstPerson && _latestSpeed > 2.0f && !state.IsWallRunning)
+            // 1. Model yaw facing:
+            //    - 1st-Person or Wall-Run: align smoothly with look heading.
+            //    - 3rd-Person moving (WASD): turn smoothly toward camera-relative movement velocity while camera orbits freely 360 deg.
+            //    - 3rd-Person idle: hold current facing so player can freely orbit 360 deg around front, sides & back!
+            _prevModelYawDeg = _modelYawDeg;
+            if (isFirstPerson || state.IsWallRunning)
+            {
+                float targetYawDeg = state.Yaw * Mathf.Rad2Deg;
+                _modelYawDeg = Mathf.MoveTowardsAngle(_modelYawDeg, targetYawDeg, turnRateRadPerSec * Mathf.Rad2Deg * dt);
+            }
+            else if (_latestSpeed > 0.35f)
             {
                 float velYawDeg = Mathf.Atan2(state.Velocity.x, state.Velocity.z) * Mathf.Rad2Deg;
-                if (Mathf.Abs(Mathf.DeltaAngle(targetYawDeg, velYawDeg)) < 75f)
-                    targetYawDeg = Mathf.LerpAngle(targetYawDeg, velYawDeg, 0.35f);
+                float smoothRate = Mathf.Clamp(turnRateRadPerSec * 0.92f, 8.0f, 15.0f);
+                _modelYawDeg = Mathf.LerpAngle(_modelYawDeg, velYawDeg, 1f - Mathf.Exp(-smoothRate * dt));
             }
-            _prevModelYawDeg = _modelYawDeg;
-            _modelYawDeg = Mathf.MoveTowardsAngle(_modelYawDeg, targetYawDeg, turnRateRadPerSec * Mathf.Rad2Deg * dt);
             _yawAngVelDeg = dt > 1e-4f ? Mathf.DeltaAngle(_prevModelYawDeg, _modelYawDeg) / dt : 0f;
 
             if (yawRoot != null)
@@ -552,12 +936,13 @@ namespace JungleMomentum.Player
             }
 
             // 3. Volume-preserving squash-and-stretch on SquashStretchPivot ONLY (never on Hips/Leg collider bones!)
-            //    Snappy compression at bottom of Slam-Bounce squat -> elastic spring-back stretch into jump arc
+            //    Restrained, appealing 2D-on-3D squash on Slam-Bounce compression & subtle elongation on Jump / Slam-Bounce / Pole launch
             float verticalSpring = dualMass != null ? dualMass.CombinedVerticalOffset : 0f;
-            float slamSquash = -0.15f * _slamImpactBlend * Mathf.Lerp(0.65f, 1.0f, _slamSquashImpulse);
-            float s = Mathf.Clamp(verticalSpring * 0.22f + slamSquash + _reboundStretchPulse, -0.24f, 0.24f);
+            float slamSquash = -0.115f * _slamImpactBlend * Mathf.Lerp(0.65f, 1.0f, _slamSquashImpulse);
+            float launchStretch = Mathf.Max(_reboundStretchPulse, _poleStretchPulse);
+            float s = Mathf.Clamp(verticalSpring * 0.16f + slamSquash + launchStretch, -0.14f, 0.135f);
             float scaleY = 1f + s;
-            float scaleXZ = 1f / Mathf.Sqrt(Mathf.Max(0.45f, scaleY));
+            float scaleXZ = 1f / Mathf.Sqrt(Mathf.Max(0.60f, scaleY));
             _latestSquashScaleY = scaleY;
 
             if (squashStretchPivot != null)
@@ -566,8 +951,9 @@ namespace JungleMomentum.Player
                 squashStretchPivot.localPosition = Vector3.zero;
             }
 
-            // 4. Local-space spring offsets & lower-body lateral velocity (projected onto player heading so left/right strafes are symmetric)
-            Quaternion invHeadingRot = Quaternion.Euler(0f, -state.Yaw * Mathf.Rad2Deg, 0f);
+            // 4. Local-space spring offsets projected onto character's ACTUAL body heading (_modelYawDeg)
+            //    so secondary bounce & hip swing stay symmetric even when orbiting 360 deg around the front!
+            Quaternion invHeadingRot = Quaternion.Euler(0f, -_modelYawDeg, 0f);
             _latestUpperLocal = dualMass != null ? invHeadingRot * dualMass.UpperBody.Offset : Vector3.zero;
             _latestLowerLocal = dualMass != null ? invHeadingRot * dualMass.LowerBody.Offset : Vector3.zero;
             _latestLowerVelLocal = dualMass != null ? invHeadingRot * dualMass.LowerBody.Vel : Vector3.zero;
@@ -603,7 +989,28 @@ namespace JungleMomentum.Player
         {
             if (!_bonesCached || _hips == null) return;
 
-            float dt = _isDatePoseMode ? Mathf.Max(0.001f, Time.unscaledDeltaTime) : Mathf.Max(0.001f, Time.deltaTime);
+            float unscaledDt = Mathf.Max(0.001f, Time.unscaledDeltaTime);
+            float dt = _isDatePoseMode ? unscaledDt : Mathf.Max(0.001f, Time.deltaTime);
+
+            // Smooth VRM 1.0 facial expression weights + micro eye/blink liveliness
+            UpdateExpressionBlending(unscaledDt);
+            UpdateMicroEyeAndBlinkLiveliness(unscaledDt);
+
+            // ZZZ Wipeout Freeze Frame: hold exact heroic silhouette cleanly without mutating bones
+            if (_isWipeoutFrozen)
+            {
+                if (squashStretchPivot != null)
+                    squashStretchPivot.localScale = Vector3.one;
+                return;
+            }
+
+            // Dynamic 2-3 frame visual pose-hold on big Slam-Bounce release / Speed Pole slingshot takeoff
+            if (_poseHoldTimer > 0f && _poseInitialized && !_isDatePoseMode)
+            {
+                ApplySmoothedBonePose();
+                return;
+            }
+
             float upperMass = _profile != null ? _profile.upperTorsoMass : 1f;
             float gluteMass = _profile != null ? _profile.glutealMass : 1f;
             float visualScale = (_profile != null && _profile.distribution == PhysicsDistributionType.Minimal) ? 0.45f : 1f;
@@ -706,8 +1113,14 @@ namespace JungleMomentum.Player
             float topHeavyRoll = -_latestUpperLocal.x * 8f * topHeavyExtra;
 
             // Ground Slide leans torso cleanly back ~22-24 deg total (-8 Hips, -7 Spine, -5 Chest)
-            float baseSpinePitch = runForwardPitch * 0.55f + jumpSpinePitch - _slideBlend * 7f + _crouchBlend * 12f + _landingCompressBlend * 9f + upperPitch * 0.5f + idleBreath * 1.0f;
-            float baseChestPitch = runForwardPitch * 0.45f + jumpChestPitch - _slideBlend * 5f + upperPitch * 0.5f + idleBreath * 0.8f;
+            // Layer snappy anticipation/lean lag on sprint starts/stops and sharp Inertia Whip turns
+            float sprintAnticPitch = _sprintAnticLean * 6.5f * (1f - _slideBlend) * (1f - deepSquatW);
+            float whipRoll = _whipLeanLag * 7.2f * (1f - deepSquatW);
+            float whipYaw = _whipLeanLag * 10.5f * (1f - deepSquatW);
+            float idleWeightShift = (1f - Mathf.Clamp01(runFactor + _slideBlend + _airBlend + deepSquatW)) * Mathf.Sin(_idleTime * 0.95f) * 1.4f;
+
+            float baseSpinePitch = runForwardPitch * 0.55f + sprintAnticPitch * 0.55f + jumpSpinePitch - _slideBlend * 7f + _crouchBlend * 12f + _landingCompressBlend * 9f + upperPitch * 0.5f + idleBreath * 1.0f;
+            float baseChestPitch = runForwardPitch * 0.45f + sprintAnticPitch * 0.45f + jumpChestPitch - _slideBlend * 5f + upperPitch * 0.5f + idleBreath * 0.8f;
             float baseUpperChestPitch = upperPitch * 0.25f;
 
             // Slam-Bounce deep squat keeps spine/chest upright with slight athletic forward lean (~14-16 deg total world lean)
@@ -717,13 +1130,13 @@ namespace JungleMomentum.Player
 
             Quaternion desiredSpineRot = _spineBindRot * Quaternion.Euler(
                 spinePitch,
-                jumpCounterTwist * 0.35f + spineCounterYaw,
-                spineCounterRoll + topHeavyRoll * 0.5f);
+                jumpCounterTwist * 0.35f + spineCounterYaw + whipYaw * 0.45f,
+                spineCounterRoll + topHeavyRoll * 0.5f + whipRoll * 0.5f + idleWeightShift * 0.6f);
 
             Quaternion desiredChestRot = _chestBindRot * Quaternion.Euler(
                 chestPitch,
-                jumpCounterTwist * 0.65f + chestCounterYaw,
-                chestCounterRoll + topHeavyRoll * 0.5f);
+                jumpCounterTwist * 0.65f + chestCounterYaw + whipYaw * 0.55f,
+                chestCounterRoll + topHeavyRoll * 0.5f + whipRoll * 0.5f - idleWeightShift * 0.4f);
 
             // Subtle profile-scaled upper-chest secondary rebound (excites bust SpringBones organically without stiffness)
             float upperNorm = Mathf.Clamp01((upperMass - 0.5f) / 1.5f);
@@ -735,13 +1148,57 @@ namespace JungleMomentum.Player
                 jumpCounterTwist * 0.35f + upperChestCounterYaw,
                 upperChestCounterRoll + secUpperRoll);
 
-            // Counter-pitch neck & head so eyes stay level during both Slam-Bounce deep squat (forward lean) and seated Ground Slide (back lean)
-            float lookPitch = _isDatePoseMode ? 0f : Mathf.Clamp(-_latestState.Pitch * Mathf.Rad2Deg * 0.35f, -25f, 25f);
-            float dateHeadTilt = _isDatePoseMode ? Mathf.Sin(_idleTime * 1.3f) * 2.5f : 0f;
-            float neckCounterPitch = -9.5f * deepSquatW + 9f * _slideBlend;
-            float headCounterPitch = -13.5f * deepSquatW + 12f * _slideBlend;
-            Quaternion desiredNeckRot = _neckBindRot * Quaternion.Euler(neckCounterPitch, 0f, 0f);
-            Quaternion desiredHeadRot = _headBindRot * Quaternion.Euler(lookPitch + headCounterPitch, 0f, dateHeadTilt - topHeavyRoll * 0.5f);
+            // Natural anatomical Head & Neck look tracking (±55 deg yaw, ±25 deg pitch):
+            // - Within ±75 deg of body facing: smoothly tracks camera look direction.
+            // - Orbiting past the shoulder (>75 deg to inspect from the front): smoothly blends toward a natural
+            //   forward/camera-glance angle instead of twisting the neck unnaturally!
+            // - Layered cleanly over walk/sprint/slide/Slam-Bounce counter-pitch.
+            float targetLookYaw = 0f;
+            float targetLookPitch = 0f;
+            if (!_isDatePoseMode && !_isFirstPerson)
+            {
+                float camYawDeg = _latestState.Yaw * Mathf.Rad2Deg;
+                float relYaw = Mathf.DeltaAngle(_modelYawDeg, camYawDeg);
+                float absRel = Mathf.Abs(relYaw);
+                float rawCamPitch = Mathf.Clamp(-_latestState.Pitch * Mathf.Rad2Deg * 0.65f, -25f, 25f);
+
+                float trackYaw = Mathf.Clamp(relYaw, -55f, 55f);
+                // When camera orbits in front of her, gently glance toward the camera within comfortable ±24 deg limits
+                float camToBodyFrontYaw = Mathf.DeltaAngle(_modelYawDeg, camYawDeg + 180f);
+                float frontGlanceYaw = Mathf.Clamp(camToBodyFrontYaw * 0.55f, -24f, 24f);
+                float frontGlancePitch = Mathf.Clamp(-rawCamPitch * 0.35f, -10f, 10f);
+
+                float frontOrbitBlend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(72f, 118f, absRel));
+                targetLookYaw = Mathf.Lerp(trackYaw, frontGlanceYaw, frontOrbitBlend);
+                targetLookPitch = Mathf.Lerp(rawCamPitch, frontGlancePitch, frontOrbitBlend);
+            }
+            else if (_isFirstPerson)
+            {
+                targetLookYaw = 0f;
+                targetLookPitch = Mathf.Clamp(-_latestState.Pitch * Mathf.Rad2Deg * 0.25f, -12f, 12f);
+            }
+
+            float headTrackT = 1f - Mathf.Exp(-9.5f * dt);
+            _headLookYawDeg = Mathf.Lerp(_headLookYawDeg, targetLookYaw, headTrackT);
+            _headLookPitchDeg = Mathf.Lerp(_headLookPitchDeg, targetLookPitch, headTrackT);
+
+            _dateTalkHeadPulse = Mathf.Lerp(_dateTalkHeadPulse, 0f, 1f - Mathf.Exp(-4.2f * dt));
+            float dateHeadTilt = _isDatePoseMode
+                ? (Mathf.Sin(_idleTime * 1.35f) * 2.4f + _dateTalkHeadPulse * 4.2f * _dateGestureSign)
+                : 0f;
+            float dateHeadNod = _isDatePoseMode
+                ? (Mathf.Sin(_idleTime * 2.1f) * 1.2f + _dateTalkHeadPulse * 3.4f)
+                : 0f;
+            float neckCounterPitch = -9.5f * deepSquatW + 9f * _slideBlend + dateHeadNod * 0.35f + _dateHeadEulerCurrent.x * 0.30f;
+            float headCounterPitch = -13.5f * deepSquatW + 12f * _slideBlend + dateHeadNod * 0.65f + _dateHeadEulerCurrent.x * 0.70f;
+            Quaternion desiredNeckRot = _neckBindRot * Quaternion.Euler(
+                neckCounterPitch + _headLookPitchDeg * 0.35f,
+                _headLookYawDeg * 0.35f + _dateHeadEulerCurrent.y * 0.30f,
+                dateHeadTilt * 0.25f + _dateHeadEulerCurrent.z * 0.30f);
+            Quaternion desiredHeadRot = _headBindRot * Quaternion.Euler(
+                headCounterPitch + _headLookPitchDeg * 0.65f,
+                _headLookYawDeg * 0.65f + _dateHeadEulerCurrent.y * 0.70f,
+                dateHeadTilt - topHeavyRoll * 0.5f + _dateHeadEulerCurrent.z * 0.70f);
 
             // --- NATURAL RELAXED IDLE & DYNAMIC PARKOUR ARMS (WITH OUTWARD TORSO/SKIRT CLEARANCE) ---
             // Keep shoulders relaxed & poised (no inward downward slump) so arms hang cleanly outside ribcage, hips & wide skirts.
@@ -1003,10 +1460,11 @@ namespace JungleMomentum.Player
             Quaternion desiredRLowerLegRot = _rLowerLegBindRot * Quaternion.Euler(rKneeX, 0f, 0f);
 
             // --- SMOOTH QUATERNION SLERP ACROSS POSE TRANSITIONS ---
-            // Keep Hips/Torso tracking responsive yet smoothly damped (rate 20) so skirt SpringBones
-            // flow smoothly without sharp lateral snap impulses during strafes and turns.
-            float limbSlerpRate = deepSquatW > 0.35f ? 26f : 18f;
-            float hipSlerpRate = deepSquatW > 0.35f ? 24f : 20f;
+            // Keep Hips/Torso tracking responsive yet smoothly damped; after a pose-hold or on landing,
+            // snap decisively into a balanced confident stance rather than mushy floaty interpolation!
+            float snapBoost = _postHoldSnapBoostTimer > 0f || _landingCompressBlend > 0.25f ? 32f : 19f;
+            float limbSlerpRate = deepSquatW > 0.35f ? 28f : snapBoost;
+            float hipSlerpRate = deepSquatW > 0.35f ? 26f : Mathf.Max(20f, snapBoost * 0.9f);
             float slerpT = _poseInitialized ? (1f - Mathf.Exp(-limbSlerpRate * dt)) : 1f;
             float hipT = _poseInitialized ? (1f - Mathf.Exp(-hipSlerpRate * dt)) : 1f;
             _poseInitialized = true;
@@ -1029,27 +1487,7 @@ namespace JungleMomentum.Player
             _smoothedLLowerLegRot = Quaternion.Slerp(_smoothedLLowerLegRot, desiredLLowerLegRot, slerpT);
             _smoothedRLowerLegRot = Quaternion.Slerp(_smoothedRLowerLegRot, desiredRLowerLegRot, slerpT);
 
-            _hips.localPosition = _smoothedHipsPos;
-            _hips.localRotation = _smoothedHipsRot;
-            if (_spine != null) _spine.localRotation = _smoothedSpineRot;
-            if (_chest != null) _chest.localRotation = _smoothedChestRot;
-            if (_upperChest != null) _upperChest.localRotation = _smoothedUpperChestRot;
-            if (_neck != null) _neck.localRotation = _smoothedNeckRot;
-            if (_head != null)
-            {
-                _head.localRotation = _smoothedHeadRot;
-                _head.localScale = _isFirstPerson ? new Vector3(0.001f, 0.001f, 0.001f) : Vector3.one;
-            }
-            if (_leftUpperArm != null) _leftUpperArm.localRotation = _smoothedLUpperArmRot;
-            if (_rightUpperArm != null) _rightUpperArm.localRotation = _smoothedRUpperArmRot;
-            if (_leftLowerArm != null) _leftLowerArm.localRotation = _smoothedLLowerArmRot;
-            if (_rightLowerArm != null) _rightLowerArm.localRotation = _smoothedRLowerArmRot;
-            if (_leftHand != null) _leftHand.localRotation = _smoothedLHandRot;
-            if (_rightHand != null) _rightHand.localRotation = _smoothedRHandRot;
-            if (_leftUpperLeg != null) _leftUpperLeg.localRotation = _smoothedLUpperLegRot;
-            if (_rightUpperLeg != null) _rightUpperLeg.localRotation = _smoothedRUpperLegRot;
-            if (_leftLowerLeg != null) _leftLowerLeg.localRotation = _smoothedLLowerLegRot;
-            if (_rightLowerLeg != null) _rightLowerLeg.localRotation = _smoothedRLowerLegRot;
+            ApplySmoothedBonePose();
 
             // --- FLAT PLANTED FEET WITH OUTWARD TOE TURNOUT & EXACT y = 0 FLOOR CONTACT ---
             if (_leftFoot != null && _rightFoot != null)
@@ -1094,6 +1532,91 @@ namespace JungleMomentum.Player
 
             // --- PROFILE-SCALED ZZZ DYNAMIC SPRINGBONE JIGGLE, EVENT IMPULSES & STOP-ADAPTIVE DAMPING ---
             UpdateDynamicSpringBones(runFactor, swing);
+        }
+
+        private void ApplySmoothedBonePose()
+        {
+            _hips.localPosition = _smoothedHipsPos;
+            _hips.localRotation = _smoothedHipsRot;
+            if (_spine != null) _spine.localRotation = _smoothedSpineRot;
+            if (_chest != null) _chest.localRotation = _smoothedChestRot;
+            if (_upperChest != null) _upperChest.localRotation = _smoothedUpperChestRot;
+            if (_neck != null) _neck.localRotation = _smoothedNeckRot;
+            if (_head != null)
+            {
+                _head.localRotation = _smoothedHeadRot;
+                _head.localScale = _isFirstPerson ? new Vector3(0.001f, 0.001f, 0.001f) : Vector3.one;
+            }
+            if (_leftUpperArm != null) _leftUpperArm.localRotation = _smoothedLUpperArmRot;
+            if (_rightUpperArm != null) _rightUpperArm.localRotation = _smoothedRUpperArmRot;
+            if (_leftLowerArm != null) _leftLowerArm.localRotation = _smoothedLLowerArmRot;
+            if (_rightLowerArm != null) _rightLowerArm.localRotation = _smoothedRLowerArmRot;
+            if (_leftHand != null) _leftHand.localRotation = _smoothedLHandRot;
+            if (_rightHand != null) _rightHand.localRotation = _smoothedRHandRot;
+            if (_leftUpperLeg != null) _leftUpperLeg.localRotation = _smoothedLUpperLegRot;
+            if (_rightUpperLeg != null) _rightUpperLeg.localRotation = _smoothedRUpperLegRot;
+            if (_leftLowerLeg != null) _leftLowerLeg.localRotation = _smoothedLLowerLegRot;
+            if (_rightLowerLeg != null) _rightLowerLeg.localRotation = _smoothedRLowerLegRot;
+        }
+
+        private void UpdateMicroEyeAndBlinkLiveliness(float dt)
+        {
+            // 1. Damped micro eye/pupil settle rebound on extreme Slam-Bounce / Speed Pole launches
+            if (_leftEye != null || _rightEye != null)
+            {
+                const float eyeK = 220f;
+                const float eyeDamp = 18f;
+                Vector2 acc = -eyeK * _eyeReboundOffsetDeg - eyeDamp * _eyeReboundVelDeg;
+                _eyeReboundVelDeg += acc * dt;
+                _eyeReboundOffsetDeg = Vector2.ClampMagnitude(_eyeReboundOffsetDeg + _eyeReboundVelDeg * dt, 4.0f);
+
+                Vector2 totalEyeDeg = _eyeReboundOffsetDeg + (_isDatePoseMode ? _dateEyeGazeCurrentDeg : Vector2.zero);
+                totalEyeDeg.x = Mathf.Clamp(totalEyeDeg.x, -9.0f, 9.0f);
+                totalEyeDeg.y = Mathf.Clamp(totalEyeDeg.y, -6.5f, 6.5f);
+                Quaternion eyeDelta = Quaternion.Euler(-totalEyeDeg.y, totalEyeDeg.x, 0f);
+                if (_leftEye != null) _leftEye.localRotation = _lEyeBindRot * eyeDelta;
+                if (_rightEye != null) _rightEye.localRotation = _rEyeBindRot * eyeDelta;
+            }
+
+            // 2. Smooth periodic eye blinks + brief impact squint/blink reaction (non-destructive over active mood!)
+            if (vrmInstance == null || vrmInstance.Runtime == null || vrmInstance.Runtime.Expression == null)
+                return;
+
+            float blinkWeight = 0f;
+            if (_impactBlinkTimer > 0f)
+            {
+                _impactBlinkTimer = Mathf.Max(0f, _impactBlinkTimer - dt);
+                float u = Mathf.Clamp01(_impactBlinkTimer / 0.14f);
+                blinkWeight = Mathf.Sin(u * Mathf.PI) * 0.72f;
+            }
+            else if (!_isWipeoutFrozen)
+            {
+                if (_blinkPhase > 0f)
+                {
+                    _blinkPhase += dt / 0.15f;
+                    if (_blinkPhase >= 1f)
+                    {
+                        _blinkPhase = 0f;
+                        _blinkCountdown = UnityEngine.Random.Range(3.2f, 5.6f);
+                    }
+                    else
+                    {
+                        blinkWeight = Mathf.Sin(_blinkPhase * Mathf.PI);
+                    }
+                }
+                else
+                {
+                    _blinkCountdown -= dt;
+                    if (_blinkCountdown <= 0f)
+                        _blinkPhase = 0.001f;
+                }
+            }
+
+            // Attenuate blink slightly if smiling deeply so eyes don't double-close awkwardly
+            if (_currentMood == VrmExpressionMood.Happy && _currentMoodWeight > 0.5f)
+                blinkWeight *= 0.45f;
+
+            vrmInstance.Runtime.Expression.SetWeight(ExpressionKey.Blink, Mathf.Clamp01(blinkWeight));
         }
 
         private void UpdateFingerPoses(float dt, float idleBreath, float deepSquatW)
@@ -2002,6 +2525,8 @@ namespace JungleMomentum.Player
                 _rightLowerLeg = humanoidAnimator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
                 _leftFoot = humanoidAnimator.GetBoneTransform(HumanBodyBones.LeftFoot);
                 _rightFoot = humanoidAnimator.GetBoneTransform(HumanBodyBones.RightFoot);
+                _leftEye = humanoidAnimator.GetBoneTransform(HumanBodyBones.LeftEye);
+                _rightEye = humanoidAnimator.GetBoneTransform(HumanBodyBones.RightEye);
 
                 for (int i = 0; i < 15; i++)
                 {
@@ -2044,6 +2569,8 @@ namespace JungleMomentum.Player
                     if (vrmInstance != null)
                         _rFootBindInRoot = Quaternion.Inverse(vrmInstance.transform.rotation) * _rightFoot.rotation;
                 }
+                if (_leftEye != null) _lEyeBindRot = _leftEye.localRotation;
+                if (_rightEye != null) _rEyeBindRot = _rightEye.localRotation;
 
                 SyncSolanaVeilAlignment();
 
@@ -2088,7 +2615,9 @@ namespace JungleMomentum.Player
                             smr.updateWhenOffscreen = true;
                         if (_allHeadAreaRenderers.Contains(r)) continue;
                         string n = r.name.ToLowerInvariant();
-                        if (n.Contains("face") || n.Contains("hair") || n.Contains("brow") || n.Contains("lash") || n.Contains("veil") || n.Contains("headband"))
+                        if (n.Contains("face") || n.Contains("hair") || n.Contains("brow") || n.Contains("lash") ||
+                            n.Contains("veil") || n.Contains("headband") || n.Contains("horn") || n.Contains("ear") ||
+                            n.Contains("glass") || n.Contains("crown") || n.Contains("hat"))
                             _allHeadAreaRenderers.Add(r);
                     }
                 }

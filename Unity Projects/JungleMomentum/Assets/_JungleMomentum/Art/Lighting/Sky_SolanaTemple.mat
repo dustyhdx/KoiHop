@@ -25,16 +25,16 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _CloudOpacity: 0.55
-    - _CloudSpeed: 0.012
+    - _CloudOpacity: 0.6
+    - _CloudSpeed: 0.013
     - _SunSize: 0.052
     m_Colors:
-    - _CloudColor: {r: 1, g: 0.9647059, b: 0.9098039, a: 1}
-    - _GroundColor: {r: 0.16470589, g: 0.33333334, b: 0.34509805, a: 1}
-    - _HorizonColor: {r: 1, g: 0.8745098, b: 0.6431373, a: 1}
-    - _MidSkyColor: {r: 0.3647059, g: 0.69803923, b: 0.9647059, a: 1}
-    - _SunColor: {r: 1, g: 0.96862745, b: 0.8, a: 1}
-    - _SunHaloColor: {r: 1, g: 0.6745098, b: 0.25882354, a: 1}
-    - _ZenithColor: {r: 0.12156863, g: 0.39607844, b: 0.80784315, a: 1}
+    - _CloudColor: {r: 1, g: 0.972549, b: 0.9254902, a: 1}
+    - _GroundColor: {r: 0.18039216, g: 0.36862746, b: 0.38431373, a: 1}
+    - _HorizonColor: {r: 1, g: 0.88235295, b: 0.6509804, a: 1}
+    - _MidSkyColor: {r: 0.37254903, g: 0.72156864, b: 0.98039216, a: 1}
+    - _SunColor: {r: 1, g: 0.972549, b: 0.83137256, a: 1}
+    - _SunHaloColor: {r: 1, g: 0.69803923, b: 0.2901961, a: 1}
+    - _ZenithColor: {r: 0.11372549, g: 0.39215687, b: 0.8, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

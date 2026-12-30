@@ -8,14 +8,14 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Poi_Vexa_N00_000_00_Face_00_SKIN
-  m_Shader: {fileID: 4800000, guid: e1ff9b8215da4714e9e6a0afa08b6926, type: 3}
+  m_Shader: {fileID: 4800000, guid: 761ec39c6996ba945b1ff9db1989a3eb, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
   m_InvalidKeywords:
   - VIGNETTE_MASKED
   - _GLOSSYREFLECTIONS_OFF
-  - _LIGHTINGMODE_MULTILAYER_MATH
+  - _LIGHTINGMODE_TEXTURERAMP
   - _RIM2STYLE_POIYOMI
   - _RIMSTYLE_POIYOMI
   - _STOCHASTICMODE_DELIOT_HEITZ
@@ -25,17 +25,20 @@ Material:
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: 2450
   stringTagMap:
-    AllLockedGUIDS: 8adf14b9cea0a71468dfb96271890a00
-    OriginalKeywords: VIGNETTE_MASKED _GLOSSYREFLECTIONS_OFF _LIGHTINGMODE_MULTILAYER_MATH _RIM2STYLE_POIYOMI _RIMSTYLE_POIYOMI _STOCHASTICMODE_DELIOT_HEITZ _STYLIZEDREFLECTIONMODE_UNITYCHAN
+    AllLockedGUIDS: 1249fad86f14dad479cb52bd09743e46,33a3f81a9737c49459a41fbaecaecc27,742705c72706f054487b2e5da4a04e2c,8adf14b9cea0a71468dfb96271890a00
+    OriginalKeywords: VIGNETTE_MASKED _GLOSSYREFLECTIONS_OFF _LIGHTINGMODE_TEXTURERAMP _RIM2STYLE_POIYOMI _RIMSTYLE_POIYOMI _STOCHASTICMODE_DELIOT_HEITZ _STYLIZEDREFLECTIONMODE_UNITYCHAN
     OriginalShader: .poiyomi/Poiyomi Toon URP
     OriginalShaderGUID: 63f1a49520e88be41888c86298e53c28
     RenderType: TransparentCutout
+    _RimBrightnessAnimated: 1
+    _RimLightColorAnimated: 1
+    _RimStrengthAnimated: 1
+    _RimWidthAnimated: 1
     _stripped_tex__ClothDFG: 76d65cbce584df7449699fb8406f60ea
     _stripped_tex__DistortionFlowTexture: 07f0a54a3a4e7754eabc8ced70d7b30c
     _stripped_tex__DistortionFlowTexture1: 70cd704e7a9550241b8a8b51fffc1a68
     _stripped_tex__SkinLUT: d13510bb2be49aa40a66a0101efb6a36
     _stripped_tex__TextGlyphs: bb52cc9d00ce83f49a4c555ae9ceeb45
-    _stripped_tex__ToonRamp: 61bd594533da4fc42bd46ef93ba5a4f6
     thry_locked_rename_suffix: Poi_Vexa_N00_000_00_Face_00_SKIN
   disabledShaderPasses: []
   m_LockedProperties: 
@@ -558,6 +561,10 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _ToonRamp:
+        m_Texture: {fileID: 2800000, guid: 43961105c3d0f9f41b90dbb848aaeed7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _TruchetMask:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -973,7 +980,7 @@ Material:
     - _Bump2ndScaleMaskUV: 0
     - _BumpMapStochastic: 0
     - _BumpMapUV: 0
-    - _BumpScale: 0.35
+    - _BumpScale: 0
     - _CCIgnoreCastedShadows: 0
     - _CameraAngleMax: 90
     - _CameraAngleMin: 45
@@ -2164,11 +2171,11 @@ Material:
     - _LightingAdditiveMonochromatic: 0
     - _LightingAdditivePassthrough: 0
     - _LightingAdditiveType: 3
-    - _LightingCap: 1.15
+    - _LightingCap: 1.18
     - _LightingCapEnabled: 1
-    - _LightingCapLuminance: 0
+    - _LightingCapLuminance: 0.35
     - _LightingCastedShadows: 0
-    - _LightingCleanCastedShadows: 0
+    - _LightingCleanCastedShadows: 1
     - _LightingColorMode: 0
     - _LightingDebugVisualize: 0
     - _LightingDetailShadowMapsUV: 0
@@ -2176,7 +2183,7 @@ Material:
     - _LightingDetailShadowStrengthB: 0
     - _LightingDetailShadowStrengthG: 0
     - _LightingDetailShadowStrengthR: 1
-    - _LightingDirectionMode: 0
+    - _LightingDirectionMode: 5
     - _LightingEnableLightVolumes: 1
     - _LightingForceColorEnabled: 0
     - _LightingForcedColorThemeIndex: 0
@@ -2187,9 +2194,9 @@ Material:
     - _LightingLightVolumesNormalBias: 0
     - _LightingLightVolumesSpecular: 0
     - _LightingMapMode: 0
-    - _LightingMinLightBrightness: 0.74
+    - _LightingMinLightBrightness: 0.8
     - _LightingMirrorVertexLightingEnabled: 1
-    - _LightingMode: 1
+    - _LightingMode: 0
     - _LightingMonochromatic: 0
     - _LightingMulitlayerNonLinear: 1
     - _LightingShadowMaskStrengthA: 0
@@ -2197,14 +2204,14 @@ Material:
     - _LightingShadowMaskStrengthG: 0
     - _LightingShadowMaskStrengthR: 1
     - _LightingShadowMasksUV: 0
-    - _LightingShadowSoftness: 0
+    - _LightingShadowSoftness: 0.25
     - _LightingVertexLightingEnabled: 1
-    - _LightingViewDirOffsetPitch: 0
-    - _LightingViewDirOffsetYaw: 0
+    - _LightingViewDirOffsetPitch: 14
+    - _LightingViewDirOffsetYaw: -16
     - _LightingWrappedNormalization: 0
     - _LightingWrappedWrap: 0
     - _LineColorThemeIndex: 0
-    - _LineWidth: 0.12
+    - _LineWidth: 0.08
     - _LookAtAlphaAlpha: 1
     - _LookAtAlphaMaskEnabled: 0
     - _LookAtAlphaTargetUp: 0
@@ -2540,11 +2547,11 @@ Material:
     - _OffsetUnits: 0
     - _Offset_Z: 0
     - _OutlineALColorEnabled: 0
-    - _OutlineAlphaDistanceFade: 0
-    - _OutlineAlphaDistanceFadeMax: 0
-    - _OutlineAlphaDistanceFadeMaxAlpha: 1
-    - _OutlineAlphaDistanceFadeMin: 0
-    - _OutlineAlphaDistanceFadeMinAlpha: 0
+    - _OutlineAlphaDistanceFade: 1
+    - _OutlineAlphaDistanceFadeMax: 16
+    - _OutlineAlphaDistanceFadeMaxAlpha: 0.2
+    - _OutlineAlphaDistanceFadeMin: 5.5
+    - _OutlineAlphaDistanceFadeMinAlpha: 1
     - _OutlineAlphaDistanceFadeType: 1
     - _OutlineBlendOp: 0
     - _OutlineBlendOpAlpha: 4
@@ -2555,7 +2562,7 @@ Material:
     - _OutlineDstBlendAlpha: 0
     - _OutlineEmission: 0
     - _OutlineExpansionMode: 1
-    - _OutlineFixWidth: 0.55
+    - _OutlineFixWidth: 0.42
     - _OutlineFixedSize: 1
     - _OutlineGamma: 1
     - _OutlineHighlightALColorEnabled: 0
@@ -2577,7 +2584,7 @@ Material:
     - _OutlineRimLightBlend: 0
     - _OutlineSaturation: 0
     - _OutlineSaturationMethod: 1
-    - _OutlineShadowStrength: 0
+    - _OutlineShadowStrength: 0.15
     - _OutlineSpace: 0
     - _OutlineSrcBlend: 1
     - _OutlineSrcBlendAlpha: 1
@@ -2608,7 +2615,7 @@ Material:
     - _OutlineStencilWriteMask: 255
     - _OutlineStencilZFailOp: 0
     - _OutlineTextureUV: 0
-    - _OutlineTintMix: 0.55
+    - _OutlineTintMix: 0.65
     - _OutlineUseVertexColorNormals: 0
     - _OutlineValue: 1
     - _OutlineVertexColorMask: 0
@@ -2620,7 +2627,7 @@ Material:
     - _OutlineZOffsetVertexColorStrength: 1
     - _OutlineZTest: 4
     - _OutlineZWrite: 1
-    - _OutlinesMaxDistance: 12
+    - _OutlinesMaxDistance: 7.5
     - _PBRNormalSelect: 1
     - _PBRSplitMaskSample: 0
     - _PBRSplitMaskStochastic: 0
@@ -2953,11 +2960,11 @@ Material:
     - _RimApplyGlobalMaskBlendType: 2
     - _RimApplyGlobalMaskIndex: 0
     - _RimBackfaceMask: 1
-    - _RimBaseColorMix: 0.15
+    - _RimBaseColorMix: 0.14
     - _RimBiasIntensity: 0
     - _RimBlendMode: 1
     - _RimBlendStrength: 1
-    - _RimBlur: 0.42
+    - _RimBlur: 0.44
     - _RimBorder: 0.5
     - _RimBrightness: 1.04
     - _RimColorTexUV: 0
@@ -2996,18 +3003,18 @@ Material:
     - _RimNormalStrength: 1
     - _RimPoi2BlendMode: 0
     - _RimPoiBlendMode: 0
-    - _RimPower: 1
+    - _RimPower: 1.15
     - _RimShadowMask: 0.5
     - _RimShadowMaskInvert: 0
     - _RimShadowMaskRampType: 0
-    - _RimShadowMaskStrength: 1
-    - _RimShadowToggle: 0
-    - _RimShadowWidth: 0
+    - _RimShadowMaskStrength: 0.3
+    - _RimShadowToggle: 1
+    - _RimShadowWidth: 0.18
     - _RimStrength: 0.12
     - _RimStyle: 0
     - _RimTexUV: 0
     - _RimVRParallaxStrength: 1
-    - _RimWidth: 0.32
+    - _RimWidth: 0.28
     - _RoughnessAnisotropy: 1
     - _SDFBlur: 0.1
     - _SDFNote: 0
@@ -3081,7 +3088,7 @@ Material:
     - _ShadowMainStrength: 0
     - _ShadowMaskType: 0
     - _ShadowNormalStrength: 1
-    - _ShadowOffset: 0
+    - _ShadowOffset: 0.14
     - _ShadowPostAO: 0
     - _ShadowReceive: 0
     - _ShadowStrength: 1
@@ -4843,7 +4850,7 @@ Material:
     - _LightingShadowMasksPan: {r: 0, g: 0, b: 0, a: 0}
     - _LightingWrappedColor: {r: 1, g: 1, b: 1, a: 1}
     - _LightngForcedDirection: {r: 0, g: 0, b: 0, a: 1}
-    - _LineColor: {r: 0.42, g: 0.26, b: 0.24, a: 1}
+    - _LineColor: {r: 0.36862746, g: 0.22745098, b: 0.21176471, a: 1}
     - _LookAtAlphaDistanceFalloff: {r: 0, g: 0, b: 0, a: 0}
     - _LookAtAlphaFoV: {r: 0, g: 0, b: 0, a: 0}
     - _LookAtAlphaForwardDirection: {r: 0, g: 0, b: 1, a: 1}
@@ -5032,7 +5039,7 @@ Material:
     - _RimColorTexPan: {r: 0, g: 0, b: 0, a: 0}
     - _RimEnviroMaskPan: {r: 0, g: 0, b: 0, a: 0}
     - _RimIndirColor: {r: 1, g: 1, b: 1, a: 1}
-    - _RimLightColor: {r: 1, g: 0.84964705, b: 0.9138824, a: 1}
+    - _RimLightColor: {r: 1, g: 0.87011766, b: 0.92588234, a: 1}
     - _RimMaskPan: {r: 0, g: 0, b: 0, a: 0}
     - _RimShadowAlpha: {r: 0, g: 0, b: 0, a: 1}
     - _RimTexPan: {r: 0, g: 0, b: 0, a: 0}

@@ -217,7 +217,7 @@ Shader "JungleMomentum/StylizedTropicalWaterURP"
 
                 // 5. Depth-tinted water volume & refracted bed blend
                 half3 waterTint = lerp(_ShallowColor.rgb, _DeepColor.rgb, stylizedDepth);
-                float waterOpacity = lerp(_ShallowColor.a, _DeepColor.a, pow(stylizedDepth, 0.72));
+                float waterOpacity = lerp(_ShallowColor.a, _DeepColor.a, pow(max(stylizedDepth, 0.0), 0.72));
                 half3 baseCol = lerp(underwaterCol * lerp(half3(1,1,1), _ShallowColor.rgb * 1.18, 0.45), waterTint, waterOpacity);
 
                 // Subtle ripple shading bands under directional sunlight
@@ -227,7 +227,7 @@ Shader "JungleMomentum/StylizedTropicalWaterURP"
                 baseCol *= celDiffuse;
 
                 // 6. Fresnel sky shimmer & crisp stylized sun glints
-                float fresnel = pow(1.0 - saturate(dot(normalWS, viewDir)), 3.2);
+                float fresnel = pow(max(1.0 - saturate(dot(normalWS, viewDir)), 0.0), 3.2);
                 half3 skyReflect = lerp(_ShallowColor.rgb * 1.28, half3(0.75, 0.96, 1.0), 0.45);
                 baseCol = lerp(baseCol, skyReflect, fresnel * 0.42);
 
@@ -243,7 +243,7 @@ Shader "JungleMomentum/StylizedTropicalWaterURP"
                                 + ValueNoise(IN.positionWS.xz * 5.6 + float2(-t * 0.4, t * 0.6)) * 0.35;
                 // Crisp shore contact foam strictly confined near geometry edges (leaves center water crystal-clear!)
                 float shoreDistNorm = saturate(verticalDepth / max(_FoamDistance, 0.03));
-                float shoreBand = pow(1.0 - shoreDistNorm, 1.85);
+                float shoreBand = pow(max(1.0 - shoreDistNorm, 0.0), 1.85);
                 float rippleRing = sin(shoreDistNorm * 12.0 - t * 3.6) * 0.5 + 0.5;
                 float shoreFoam = smoothstep(_FoamCutoff - 0.06, _FoamCutoff + 0.06, shoreBand * 1.15 + (foamNoise - 0.52) * 0.36 * shoreBand + rippleRing * shoreBand * 0.22);
                 // Thin crisp white contact rim where curbs or rocks pierce the water surface

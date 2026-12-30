@@ -39,6 +39,7 @@ namespace JungleMomentum.Player
         [SerializeField] private float interactRadius = 4.4f;
         [SerializeField] private TextMeshPro worldBoardSummaryText;
         [SerializeField] private RomanceBoardHud romanceBoardHud;
+        [SerializeField] private SmartphoneHud smartphoneHud;
 
         private HubZoneKind _activeZone = HubZoneKind.None;
         private bool _boardOpen;
@@ -80,15 +81,27 @@ namespace JungleMomentum.Player
             romanceBoardHud = boardHud;
         }
 
+        public void BindSmartphone(SmartphoneHud phone)
+        {
+            smartphoneHud = phone;
+        }
+
         private void Awake()
         {
             if (player == null) player = FindAnyObjectByType<JunglePlayerController>();
+            if (smartphoneHud == null) smartphoneHud = FindAnyObjectByType<SmartphoneHud>();
             if (romanceBoardHud == null) romanceBoardHud = FindAnyObjectByType<RomanceBoardHud>();
         }
 
         private void Start()
         {
             SaveDataManager.Load(forceReload: true);
+            if (smartphoneHud != null)
+            {
+                smartphoneHud.BindController(this);
+                smartphoneHud.SetVisible(false);
+                smartphoneHud.RefreshFromSaveData();
+            }
             if (romanceBoardHud != null)
             {
                 romanceBoardHud.BindController(this);
@@ -170,19 +183,20 @@ namespace JungleMomentum.Player
             CheckZone(lumiPortalAnchor, HubZoneKind.LumiPortal);
             CheckZone(romanceBoardAnchor, HubZoneKind.RomanceBoard);
 
-            if (romanceBoardHud != null)
+            string prompt = _activeZone switch
             {
-                string prompt = _activeZone switch
-                {
-                    HubZoneKind.SolanaPortal => "[E] PLAY CASCADING TEMPLE CHUTES  ·  SOLANA",
-                    HubZoneKind.KoraPortal => "[E] PLAY EMERALD CANOPY RUN  ·  KORA",
-                    HubZoneKind.VexaPortal => "[E] PLAY SUNKEN MONOLITH ABYSS  ·  VEXA",
-                    HubZoneKind.LumiPortal => "[E] PLAY SPIRE VINE ASCENT  ·  LUMI",
-                    HubZoneKind.RomanceBoard => "[E] OPEN ROMANCE BOARD",
-                    _ => string.Empty
-                };
+                HubZoneKind.SolanaPortal => "[E]  Start Date  ·  Solana (Temple Chutes)",
+                HubZoneKind.KoraPortal => "[E]  Start Date  ·  Kora (Emerald Canopy)",
+                HubZoneKind.VexaPortal => "[E]  Start Date  ·  Vexa (Monolith Abyss)",
+                HubZoneKind.LumiPortal => "[E]  Start Date  ·  Lumi (Spire Ascent)",
+                HubZoneKind.RomanceBoard => "[E]  Open Sanctuary Phone  ·  [TAB]",
+                _ => string.Empty
+            };
+
+            if (smartphoneHud != null)
+                smartphoneHud.SetInteractPrompt(prompt);
+            else if (romanceBoardHud != null)
                 romanceBoardHud.SetInteractPrompt(prompt);
-            }
         }
 
         public void OpenRomanceBoard()
@@ -194,7 +208,12 @@ namespace JungleMomentum.Player
             if (player != null)
                 player.SetControlLocked(true, unlockCursor: true);
 
-            if (romanceBoardHud != null)
+            if (smartphoneHud != null)
+            {
+                smartphoneHud.SetInteractPrompt(string.Empty);
+                smartphoneHud.SetVisible(true);
+            }
+            else if (romanceBoardHud != null)
             {
                 romanceBoardHud.RefreshFromSaveData();
                 romanceBoardHud.SetInteractPrompt(string.Empty);
@@ -207,6 +226,8 @@ namespace JungleMomentum.Player
         public void CloseRomanceBoard()
         {
             _boardOpen = false;
+            if (smartphoneHud != null)
+                smartphoneHud.SetVisible(false);
             if (romanceBoardHud != null)
                 romanceBoardHud.SetBoardVisible(false);
 
@@ -216,20 +237,36 @@ namespace JungleMomentum.Player
             GameplayAudioEvents.RaiseRomanceBoardToggled(false);
         }
 
-        public void EnterSolanaRoute() => EnterRouteBySceneName(SolanaRouteSceneName);
-        public void EnterKoraRoute() => EnterRouteBySceneName(KoraRouteSceneName);
-        public void EnterVexaRoute() => EnterRouteBySceneName(VexaRouteSceneName);
-        public void EnterLumiRoute() => EnterRouteBySceneName(LumiRouteSceneName);
+        public void EnterSolanaRoute() { DateDialogueData.ClearHubDateReplay(); EnterRouteBySceneName(SolanaRouteSceneName); }
+        public void EnterKoraRoute() { DateDialogueData.ClearHubDateReplay(); EnterRouteBySceneName(KoraRouteSceneName); }
+        public void EnterVexaRoute() { DateDialogueData.ClearHubDateReplay(); EnterRouteBySceneName(VexaRouteSceneName); }
+        public void EnterLumiRoute() { DateDialogueData.ClearHubDateReplay(); EnterRouteBySceneName(LumiRouteSceneName); }
 
         public void EnterRouteByCharacterId(string characterId)
+        {
+            DateDialogueData.ClearHubDateReplay();
+            LoadCharacterRouteScene(characterId);
+        }
+
+        /// <summary>
+        /// Launches directly into a previously unlocked Date chapter (Date 1 / 2 / 3) from the Smartphone
+        /// profile card in JungleHub without altering normal post-route Date Scene launches.
+        /// </summary>
+        public void ReplayDateByCharacterId(string characterId, int dateNumber)
+        {
+            DateDialogueData.QueueHubDateReplay(characterId, dateNumber);
+            LoadCharacterRouteScene(characterId);
+        }
+
+        private void LoadCharacterRouteScene(string characterId)
         {
             string id = string.IsNullOrEmpty(characterId) ? "solana" : characterId.ToLowerInvariant();
             switch (id)
             {
-                case "kora": EnterKoraRoute(); break;
-                case "vexa": EnterVexaRoute(); break;
-                case "lumi": EnterLumiRoute(); break;
-                default: EnterSolanaRoute(); break;
+                case "kora": EnterRouteBySceneName(KoraRouteSceneName); break;
+                case "vexa": EnterRouteBySceneName(VexaRouteSceneName); break;
+                case "lumi": EnterRouteBySceneName(LumiRouteSceneName); break;
+                default: EnterRouteBySceneName(SolanaRouteSceneName); break;
             }
         }
 

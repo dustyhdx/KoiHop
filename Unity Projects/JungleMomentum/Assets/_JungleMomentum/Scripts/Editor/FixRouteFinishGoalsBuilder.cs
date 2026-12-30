@@ -120,6 +120,24 @@ namespace JungleMomentum.Editor
                 EditorUtility.SetDirty(dc);
             }
 
+            // 1b. Safety check: ensure every playable route geometry mesh (like K3_FinishCanopy!) has MeshRenderer enabled!
+            int reenabledMeshes = 0;
+            GameObject dressRootCheck = GameObject.Find("Phase5_EnvironmentDressing");
+            foreach (MeshRenderer mr in UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include))
+            {
+                if (mr == null || mr.enabled) continue;
+                if (dressRootCheck != null && mr.transform.IsChildOf(dressRootCheck.transform)) continue;
+                string rn = mr.gameObject.name;
+                if (mr.GetComponent<Collider>() != null || rn.StartsWith("K") || rn.StartsWith("V") || rn.StartsWith("L") || rn.Contains("Finish") || rn.Contains("Deck") || rn.Contains("Canopy"))
+                {
+                    if (rn.StartsWith("TreeCanopy_") || rn.StartsWith("CanopyTop_") || rn.StartsWith("FoliageBlock_"))
+                        continue;
+                    mr.enabled = true;
+                    EditorUtility.SetDirty(mr);
+                    reenabledMeshes++;
+                }
+            }
+
             // 2. Clear any Phase 5 trees/bushes/misaligned Door arches obstructing the finish gate & sanctuary!
             int clearedProps = 0;
             GameObject dressRoot = GameObject.Find("Phase5_EnvironmentDressing");
@@ -212,19 +230,19 @@ namespace JungleMomentum.Editor
                         UnityEngine.Object.DestroyImmediate(c);
                 }
 
-                // B. Glowing character-accent + gold rune jamb strips, threshold bar, keystone & shimmering translucent energy curtain
-                float halfW = archOpeningWidth * 0.44f;
+                // B. Glowing character-accent + gold rune jamb strips (stopping cleanly below arch curve), threshold bar & keystone
+                float halfW = archOpeningWidth * 0.42f;
                 CreateGlowBox("FinishThresholdBar", sanct.transform, new Vector3(0f, 0.04f, -0.35f), new Vector3(archOpeningWidth, 0.08f, 0.45f), primaryGlow);
                 CreateGlowBox("FinishThresholdGoldTrim", sanct.transform, new Vector3(0f, 0.05f, 0.25f), new Vector3(archOpeningWidth * 0.92f, 0.06f, 0.18f), secondaryGlow);
-                CreateGlowBox("FinishRuneJambL", sanct.transform, new Vector3(-halfW, 2.35f, -0.20f), new Vector3(0.16f, 4.50f, 0.16f), primaryGlow);
-                CreateGlowBox("FinishRuneJambR", sanct.transform, new Vector3(halfW, 2.35f, -0.20f), new Vector3(0.16f, 4.50f, 0.16f), primaryGlow);
+                CreateGlowBox("FinishRuneJambL", sanct.transform, new Vector3(-halfW, 1.88f, -0.18f), new Vector3(0.14f, 3.65f, 0.14f), primaryGlow);
+                CreateGlowBox("FinishRuneJambR", sanct.transform, new Vector3(halfW, 1.88f, -0.18f), new Vector3(0.14f, 3.65f, 0.14f), primaryGlow);
 
-                // Glowing diamond keystone emblem perched clearly in the upper arch crown
+                // Glowing diamond keystone emblem perched cleanly in the upper arch crown
                 GameObject keystone = CreateGlowBox("FinishKeystoneDiamond", sanct.transform, new Vector3(0f, 6.65f, -0.28f), new Vector3(0.75f, 0.75f, 0.22f), secondaryGlow);
                 keystone.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
 
-                // Translucent shimmering rune energy veil inside the arch opening so players spot the Finish Gate from 100m away!
-                GameObject veil = CreateGlowBox("FinishEnergyCurtain", sanct.transform, new Vector3(0f, 3.10f, 0.05f), new Vector3(halfW * 1.92f, 5.85f, 0.06f), veilMat);
+                // Subtle translucent rune energy curtain tucked neatly INSIDE the stone opening (never peeking past arch stones!)
+                GameObject veil = CreateGlowBox("FinishEnergyCurtain", sanct.transform, new Vector3(0f, 2.15f, 0.35f), new Vector3(halfW * 1.80f, 4.15f, 0.05f), veilMat);
                 veil.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
                 // Flanking vertical light beacon pylons on the front corners of the finish altar
@@ -233,10 +251,10 @@ namespace JungleMomentum.Editor
                 CreateGlowBox("SanctuaryBeaconCapL", sanct.transform, new Vector3(-7.4f, 6.6f, -9.5f), new Vector3(0.55f, 0.55f, 0.55f), secondaryGlow);
                 CreateGlowBox("SanctuaryBeaconCapR", sanct.transform, new Vector3(7.4f, 6.6f, -9.5f), new Vector3(0.55f, 0.55f, 0.55f), secondaryGlow);
 
-                // C. Crisp glowing engraved FINISH SANCTUARY world-space banner right above the arch crown
+                // C. Crisp glowing engraved FINISH SANCTUARY world-space banner cleanly ABOVE the top stone ring (zero overlap!)
                 var titleGo = new GameObject("FinishSanctuaryBanner");
                 titleGo.transform.SetParent(sanct.transform, false);
-                titleGo.transform.localPosition = new Vector3(0f, 8.2f, -0.45f);
+                titleGo.transform.localPosition = new Vector3(0f, 10.35f, -0.35f);
                 titleGo.transform.localRotation = Quaternion.identity;
                 var tmp = titleGo.AddComponent<TextMeshPro>();
                 tmp.rectTransform.sizeDelta = new Vector2(12f, 2.2f);
@@ -260,7 +278,7 @@ namespace JungleMomentum.Editor
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
             EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
 
-            return $"[FIXED] {System.IO.Path.GetFileName(scenePath)}: finishGate z=[{frontZ:F1}..{backZ:F1}] (y=[{deckTopY - 2.5f:F1}..{deckTopY + 11.5f:F1} +16m air]), clearedProps={clearedProps}, sculpted glowing Finish Sanctuary installed.";
+            return $"[FIXED] {System.IO.Path.GetFileName(scenePath)}: finishGate z=[{frontZ:F1}..{backZ:F1}] (y=[{deckTopY - 2.5f:F1}..{deckTopY + 11.5f:F1} +16m air]), clearedProps={clearedProps}, reenabledMeshes={reenabledMeshes}, sculpted glowing Finish Sanctuary installed.";
         }
 
         private static GameObject CreateGlowBox(string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat)
@@ -325,7 +343,7 @@ namespace JungleMomentum.Editor
             m.renderQueue = 3000;
 
             Color blended = Color.Lerp(primary, secondary, 0.25f);
-            blended.a = 0.24f;
+            blended.a = 0.16f;
             m.SetColor("_BaseColor", blended);
             EditorUtility.SetDirty(m);
             return m;

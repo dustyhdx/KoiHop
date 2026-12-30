@@ -8,13 +8,13 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Poi_Lumi_N00_000_00_EyeWhite_00_EYE
-  m_Shader: {fileID: 4800000, guid: 5ec0664cd0d21474ea513b535f9d7364, type: 3}
+  m_Shader: {fileID: 4800000, guid: a7e6a1c2580b14f4f890326ed64b2514, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
   m_InvalidKeywords:
   - VIGNETTE_MASKED
-  - _LIGHTINGMODE_MULTILAYER_MATH
+  - _LIGHTINGMODE_TEXTURERAMP
   - _RIM2STYLE_POIYOMI
   - _RIMSTYLE_POIYOMI
   - _STOCHASTICMODE_DELIOT_HEITZ
@@ -25,7 +25,7 @@ Material:
   m_CustomRenderQueue: 2450
   stringTagMap:
     AllLockedGUIDS: 12b2d622a6f98db4c9f148eb23b09408,f09c0c0394b82074db526b6fcad4513c,6da7ff03a9c925d4ab4ad40cb670b3be,3b1163ee4da878c4faf8eacb65110edc
-    OriginalKeywords: VIGNETTE_MASKED _LIGHTINGMODE_MULTILAYER_MATH _RIM2STYLE_POIYOMI _RIMSTYLE_POIYOMI _STOCHASTICMODE_DELIOT_HEITZ _STYLIZEDREFLECTIONMODE_UNITYCHAN
+    OriginalKeywords: VIGNETTE_MASKED _LIGHTINGMODE_TEXTURERAMP _RIM2STYLE_POIYOMI _RIMSTYLE_POIYOMI _STOCHASTICMODE_DELIOT_HEITZ _STYLIZEDREFLECTIONMODE_UNITYCHAN
     OriginalShader: .poiyomi/Poiyomi Toon URP
     OriginalShaderGUID: 63f1a49520e88be41888c86298e53c28
     RenderType: TransparentCutout
@@ -34,7 +34,6 @@ Material:
     _stripped_tex__DistortionFlowTexture1: 70cd704e7a9550241b8a8b51fffc1a68
     _stripped_tex__SkinLUT: d13510bb2be49aa40a66a0101efb6a36
     _stripped_tex__TextGlyphs: bb52cc9d00ce83f49a4c555ae9ceeb45
-    _stripped_tex__ToonRamp: 61bd594533da4fc42bd46ef93ba5a4f6
     thry_locked_rename_suffix: Poi_Lumi_N00_000_00_EyeWhite_00_EYE
   disabledShaderPasses:
   - Outline
@@ -556,6 +555,10 @@ Material:
         m_Offset: {x: 0, y: 0}
     - _SmoothnessTex:
         m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ToonRamp:
+        m_Texture: {fileID: 2800000, guid: febf9c8e99c7fb142b1c650be0b9f02e, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _TruchetMask:
@@ -2164,11 +2167,11 @@ Material:
     - _LightingAdditiveMonochromatic: 0
     - _LightingAdditivePassthrough: 0
     - _LightingAdditiveType: 3
-    - _LightingCap: 1.15
+    - _LightingCap: 1.18
     - _LightingCapEnabled: 1
-    - _LightingCapLuminance: 0
+    - _LightingCapLuminance: 0.35
     - _LightingCastedShadows: 0
-    - _LightingCleanCastedShadows: 0
+    - _LightingCleanCastedShadows: 1
     - _LightingColorMode: 0
     - _LightingDebugVisualize: 0
     - _LightingDetailShadowMapsUV: 0
@@ -2176,7 +2179,7 @@ Material:
     - _LightingDetailShadowStrengthB: 0
     - _LightingDetailShadowStrengthG: 0
     - _LightingDetailShadowStrengthR: 1
-    - _LightingDirectionMode: 0
+    - _LightingDirectionMode: 5
     - _LightingEnableLightVolumes: 1
     - _LightingForceColorEnabled: 0
     - _LightingForcedColorThemeIndex: 0
@@ -2187,9 +2190,9 @@ Material:
     - _LightingLightVolumesNormalBias: 0
     - _LightingLightVolumesSpecular: 0
     - _LightingMapMode: 0
-    - _LightingMinLightBrightness: 0.88
+    - _LightingMinLightBrightness: 0.93
     - _LightingMirrorVertexLightingEnabled: 1
-    - _LightingMode: 1
+    - _LightingMode: 0
     - _LightingMonochromatic: 0
     - _LightingMulitlayerNonLinear: 1
     - _LightingShadowMaskStrengthA: 0
@@ -2197,10 +2200,10 @@ Material:
     - _LightingShadowMaskStrengthG: 0
     - _LightingShadowMaskStrengthR: 1
     - _LightingShadowMasksUV: 0
-    - _LightingShadowSoftness: 0
+    - _LightingShadowSoftness: 0.25
     - _LightingVertexLightingEnabled: 1
-    - _LightingViewDirOffsetPitch: 0
-    - _LightingViewDirOffsetYaw: 0
+    - _LightingViewDirOffsetPitch: 10
+    - _LightingViewDirOffsetYaw: -10
     - _LightingWrappedNormalization: 0
     - _LightingWrappedWrap: 0
     - _LineColorThemeIndex: 0
@@ -3081,7 +3084,7 @@ Material:
     - _ShadowMainStrength: 0
     - _ShadowMaskType: 0
     - _ShadowNormalStrength: 1
-    - _ShadowOffset: 0
+    - _ShadowOffset: 0.25
     - _ShadowPostAO: 0
     - _ShadowReceive: 0
     - _ShadowStrength: 1

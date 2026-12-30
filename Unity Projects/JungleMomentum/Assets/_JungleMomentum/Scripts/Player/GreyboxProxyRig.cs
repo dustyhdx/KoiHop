@@ -131,12 +131,9 @@ namespace JungleMomentum.Player
 
         public override void TriggerSlamShockwave(Vector3 worldPos, Color accentColor)
         {
-            if (shockwaveRing == null) return;
-            shockwaveRing.gameObject.SetActive(true);
-            shockwaveRing.position = worldPos + Vector3.up * 0.08f;
-            shockwaveRing.localScale = new Vector3(0.6f, 0.04f, 0.6f);
-            _shockwaveTimer = 0.38f;
-            UpdateShockwaveVisual(accentColor, 0f);
+            if (shockwaveRing != null && shockwaveRing.gameObject.activeSelf)
+                shockwaveRing.gameObject.SetActive(false);
+            _shockwaveTimer = 0f;
         }
 
         public override void UpdateRig(

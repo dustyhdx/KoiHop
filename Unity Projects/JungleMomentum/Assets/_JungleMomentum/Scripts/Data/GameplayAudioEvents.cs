@@ -21,6 +21,11 @@ namespace JungleMomentum.Data
         public static event Action<Vector3, float> SlamBounced;
         public static event Action<Vector3> InertiaWhipped;
 
+        // Style Combo Meter transitions (DMC-style variety tracker — FMOD-ready)
+        public static event Action<StyleSkillEventArgs> OnStyleSkillTriggered;
+        public static event Action<StyleRank, StyleRank, float> OnStyleRankChanged;
+        public static event Action<StyleRank, StyleRank, StyleDropReason> OnStyleDropped;
+
         // Route, Date Scene, and Jungle Hub transitions
         public static event Action<string, int, int, int> CheckpointReached;
         public static event Action<string, ChemistryRank, int, int, bool> RouteFinished;
@@ -56,6 +61,15 @@ namespace JungleMomentum.Data
 
         public static void RaiseInertiaWhipped(Vector3 position) =>
             InertiaWhipped?.Invoke(position);
+
+        public static void RaiseStyleSkillTriggered(StyleSkillEventArgs args) =>
+            OnStyleSkillTriggered?.Invoke(args);
+
+        public static void RaiseStyleRankChanged(StyleRank previousRank, StyleRank newRank, float meterValue) =>
+            OnStyleRankChanged?.Invoke(previousRank, newRank, meterValue);
+
+        public static void RaiseStyleDropped(StyleRank previousRank, StyleRank newRank, StyleDropReason reason) =>
+            OnStyleDropped?.Invoke(previousRank, newRank, reason);
 
         public static void RaiseCheckpointReached(string routeId, int checkpointIndex, int splitMs, int deltaMs) =>
             CheckpointReached?.Invoke(routeId, checkpointIndex, splitMs, deltaMs);

@@ -926,8 +926,8 @@ namespace JungleMomentum.Editor
                 string rn = mr.name;
                 if (rn.StartsWith("SanctuaryCanopy_") || rn.StartsWith("TreeCanopy_") || rn.StartsWith("CanopyTop_") || rn.StartsWith("FoliageBlock_") || rn.Contains("Canopy"))
                 {
-                    // Never hide actual playable decks (e.g. StartCanopyDeck, K1_CanopySlope, K1_CanopyWallL/R)
-                    if (rn.Contains("Deck") || rn.Contains("Slope") || rn.Contains("Wall") || rn.Contains("Portal") || rn.Contains("Gate"))
+                    // Never hide actual playable decks, pads, or finish platforms (e.g. StartCanopyDeck, K1_CanopyLaunchPad, K3_FinishCanopy)
+                    if (mr.GetComponent<Collider>() != null || rn.Contains("Deck") || rn.Contains("Slope") || rn.Contains("Wall") || rn.Contains("Portal") || rn.Contains("Gate") || rn.Contains("Finish") || rn.Contains("Pad"))
                         continue;
                     mr.enabled = false;
                     EditorUtility.SetDirty(mr);

@@ -34,19 +34,24 @@ namespace JungleMomentum.Player
         private bool _isNewRecord;
         private string _activeSectionName;
 
-        // Style scoring state (AGENTS.md §7)
-        private int _styleScore;
-        private readonly Queue<float> _recentMoveTimes = new Queue<float>();
+        // DMC-style variety combo tracker (D -> C -> B -> A -> S -> SS -> SSS)
+        private readonly StyleComboTracker _styleTracker = new StyleComboTracker(emitGlobalAudioEvents: true);
         private readonly Dictionary<string, float> _sourceCooldowns = new Dictionary<string, float>();
         private float _airStartSpeed;
+        private float _airPeakHeadingChange;
+        private Vector2 _airLaunchDir;
         private bool _wasGrounded;
-        private bool _airStrafeAwardedThisAirtime;
+        private bool _airCarveAwardedThisAirtime;
         private float _highSpeedAccumSec;
         private float _runClockSec;
+        private float _lastCleanLandingTime = -10f;
+        private float _lastSlideBoostTime = -10f;
+        private int _fallOrRespawnCount;
 
         // HUD feeds
         private SplitFlashData _lastSplitFlash;
         private string _lastStyleFeed = string.Empty;
+        private bool _lastStyleFeedWasStale;
         private float _styleFeedTimer;
 
         public RouteDefinition Route => route;
@@ -59,18 +64,35 @@ namespace JungleMomentum.Player
         public int NextCheckpointIndex => _nextCheckpointIndex;
         public int TotalCheckpoints => route != null && route.checkpoints != null ? route.checkpoints.Length : 0;
         public string ActiveSectionName => _activeSectionName;
-        public int StyleScore => _styleScore;
-        public int StyleTarget => route != null ? Mathf.Max(1, route.styleTarget) : 1200;
-        public int ParTimeMs => route != null ? route.parTimeMs : 28000;
+        public StyleComboTracker StyleTracker => _styleTracker;
+        public int StyleScore => _styleTracker.TotalStyleScore;
+        public StyleRank CurrentStyleRank => _styleTracker.CurrentRank;
+        public StyleRank PeakStyleRank => _styleTracker.PeakRank;
+        public float StyleMeterValue => _styleTracker.MeterValue;
+        public float StyleRankTierProgress01 => _styleTracker.RankTierProgress01;
+        public int StyleComboCount => _styleTracker.ComboCount;
+        public int StyleDistinctSkillCount => _styleTracker.DistinctSkillsInWindow;
+        public float StyleVarietyMultiplier => _styleTracker.VarietyMultiplier;
+        public bool LastStyleMoveStale => _styleTracker.LastMoveWasStale;
+        public bool MeetsThreeStarStyleMastery => _styleTracker.MeetsThreeStarStyleMastery && StyleScore >= StyleTarget;
+        public int FallOrRespawnCount => _fallOrRespawnCount;
+        public bool HasZeroFalls => _fallOrRespawnCount == 0;
+        public int MasteryStarsEarned => _styleTracker.EvaluateMasteryStars(ElapsedMs, route, _fallOrRespawnCount);
+        public int StyleTarget => route != null ? Mathf.Max(1, route.styleTarget) : 2600;
+        public int ParTimeMs => route != null ? route.parTimeMs : 62000;
         public int[] CurrentSplitsMs => _currentSplitsMs;
         public int[] PbSplitsMs => _pbRecord != null ? _pbRecord.bestSplitsMs : Array.Empty<int>();
         public SplitFlashData LastSplitFlash => _lastSplitFlash;
         public string LastStyleFeed => _styleFeedTimer > 0f ? _lastStyleFeed : string.Empty;
+        public bool LastStyleFeedWasStale => _lastStyleFeedWasStale;
         public float StyleFeedAlpha => Mathf.Clamp01(_styleFeedTimer / 0.35f);
 
-        public ChemistryRank CurrentRank => EvaluateRank(_styleScore, ElapsedMs, route);
+        public ChemistryRank CurrentRank => EvaluateRank(StyleScore, ElapsedMs, route, PeakStyleRank, _fallOrRespawnCount);
 
         public event Action<RouteRunManager> RunCompleted;
+        public event Action<StyleSkillEventArgs> OnStyleSkillTriggered;
+        public event Action<StyleRank, StyleRank, float> OnStyleRankChanged;
+        public event Action<StyleRank, StyleRank, StyleDropReason> OnStyleDropped;
 
         public void Configure(JunglePlayerController controller, ArenaGeometryProvider provider, RouteDefinition definition)
         {
@@ -97,6 +119,9 @@ namespace JungleMomentum.Player
                 player.PhysicsStepped += OnPhysicsStepped;
                 player.RestartRequested += OnRestartRequested;
             }
+            _styleTracker.OnStyleSkillTriggered += HandleStyleSkillTriggered;
+            _styleTracker.OnStyleRankChanged += HandleStyleRankChanged;
+            _styleTracker.OnStyleDropped += HandleStyleDropped;
         }
 
         private void OnDisable()
@@ -106,6 +131,26 @@ namespace JungleMomentum.Player
                 player.PhysicsStepped -= OnPhysicsStepped;
                 player.RestartRequested -= OnRestartRequested;
             }
+            _styleTracker.OnStyleSkillTriggered -= HandleStyleSkillTriggered;
+            _styleTracker.OnStyleRankChanged -= HandleStyleRankChanged;
+            _styleTracker.OnStyleDropped -= HandleStyleDropped;
+        }
+
+        private void HandleStyleSkillTriggered(StyleSkillEventArgs args)
+        {
+            OnStyleSkillTriggered?.Invoke(args);
+        }
+
+        private void HandleStyleRankChanged(StyleRank prev, StyleRank next, float meter)
+        {
+            OnStyleRankChanged?.Invoke(prev, next, meter);
+        }
+
+        private void HandleStyleDropped(StyleRank prev, StyleRank next, StyleDropReason reason)
+        {
+            OnStyleDropped?.Invoke(prev, next, reason);
+            if (reason == StyleDropReason.FallOrRespawn)
+                ShowStyleFeed($"STYLE DROP!  {prev} -> {next}", isStale: true);
         }
 
         private void Update()
@@ -136,16 +181,21 @@ namespace JungleMomentum.Player
                 ? route.startSectionName
                 : "Section 1";
 
-            _styleScore = 0;
-            _recentMoveTimes.Clear();
+            _styleTracker.Reset();
             _sourceCooldowns.Clear();
             _wasGrounded = true;
             _airStartSpeed = 0f;
-            _airStrafeAwardedThisAirtime = false;
+            _airPeakHeadingChange = 0f;
+            _airLaunchDir = Vector2.up;
+            _airCarveAwardedThisAirtime = false;
             _highSpeedAccumSec = 0f;
             _runClockSec = 0f;
+            _lastCleanLandingTime = -10f;
+            _lastSlideBoostTime = -10f;
+            _fallOrRespawnCount = 0;
             _lastSplitFlash = default;
             _lastStyleFeed = string.Empty;
+            _lastStyleFeedWasStale = false;
             _styleFeedTimer = 0f;
 
             if (resetPlayerPosition && player != null)
@@ -158,17 +208,27 @@ namespace JungleMomentum.Player
         {
             if (route == null) return;
 
-            // Void fall check
+            // Void fall check: respawn cleanly at last checkpoint (or spawn) so players always finish
+            // 1-minute courses and reach the Date Scene, while counting the fall against 3-Star / S-Rank!
             if (state.Position.y < route.voidKillY)
             {
-                if (practiceMode && _nextCheckpointIndex > 0 && route.checkpoints != null && _nextCheckpointIndex <= route.checkpoints.Length)
+                _styleTracker.NotifyFallOrRespawn();
+                if (_runState == RouteRunState.Running)
+                {
+                    _fallOrRespawnCount++;
+                    ShowStyleFeed($"CHECKPOINT RESPAWN (FALL #{_fallOrRespawnCount})  ·  [R] FOR S-RANK", isStale: true);
+                }
+
+                if (_nextCheckpointIndex > 0 && route.checkpoints != null && _nextCheckpointIndex <= route.checkpoints.Length)
                 {
                     RouteCheckpointData lastCp = route.checkpoints[_nextCheckpointIndex - 1];
                     player.TeleportAndReset(lastCp.RespawnPosition, lastCp.RespawnYawDeg * Mathf.Deg2Rad);
                 }
                 else
                 {
-                    ResetRun(resetPlayerPosition: true);
+                    player.ResetToSpawn();
+                    if (_runState == RouteRunState.Ready)
+                        ResetRun(resetPlayerPosition: false);
                 }
                 return;
             }
@@ -192,63 +252,96 @@ namespace JungleMomentum.Player
             _elapsedMs += dt * 1000.0;
             _runClockSec += dt;
 
-            // --- Style Scoring (AGENTS.md §7) ---
+            // --- DMC-Style Variety Combo System ---
             float horizSpeed = KinetaPhysics.HorizontalSpeed(state.Velocity);
+            _styleTracker.Step(dt, horizSpeed);
 
             if (moveEvents.WallRunStarted)
             {
                 string wallKey = $"wall_{Mathf.RoundToInt(state.Position.x / 3f)}_{Mathf.RoundToInt(state.Position.z / 8f)}";
-                TryAwardMove(wallKey, 100, "WALL-RUN", 3.0f);
+                TryTriggerSkillWithCooldown(wallKey, StyleSkillKind.WallRun, 2.5f);
             }
 
             if (moveEvents.WallJumped)
             {
                 string kickKey = $"kick_{Mathf.RoundToInt(state.Position.x / 3f)}_{Mathf.RoundToInt(state.Position.z / 8f)}";
-                TryAwardMove(kickKey, 100, "WALL-KICK", 3.0f);
+                TryTriggerSkillWithCooldown(kickKey, StyleSkillKind.WallKick, 2.0f);
             }
 
             if (moveEvents.PoleSlingshot)
             {
                 string poleKey = "pole_" + (state.LastPoleId ?? "any");
-                TryAwardMove(poleKey, 150, "POLE SLINGSHOT", 3.0f);
+                TryTriggerSkillWithCooldown(poleKey, StyleSkillKind.SpeedPole, 2.5f);
+            }
+
+            if (moveEvents.SlideStarted && horizSpeed >= KinetaPhysics.SlideEntryMinSpeed && (_runClockSec - _lastSlideBoostTime) >= 0.75f)
+            {
+                _lastSlideBoostTime = _runClockSec;
+                TriggerSkillAndFeed(StyleSkillKind.SlideBoost);
             }
 
             if (dmEvents.SlamBounceTriggered)
             {
-                AwardMove(250, "SLAM-BOUNCE!");
+                TriggerSkillAndFeed(StyleSkillKind.SlamBounce);
             }
 
             if (dmEvents.InertiaWhipTriggered)
             {
-                AwardMove(250, "INERTIA WHIP!");
+                TriggerSkillAndFeed(StyleSkillKind.InertiaWhip);
             }
 
-            // +2 m/s air-strafe gain in one airtime -> +100
+            // Clean Landing: high-momentum touchdown (into slide or smooth run) without Slam-Bounce on same tick
+            if (moveEvents.Landed && !dmEvents.SlamBounceTriggered &&
+                horizSpeed >= 9.5f && moveEvents.ImpactSpeed >= 5.0f &&
+                (_runClockSec - _lastCleanLandingTime) >= 1.25f)
+            {
+                _lastCleanLandingTime = _runClockSec;
+                TriggerSkillAndFeed(StyleSkillKind.CleanLanding);
+            }
+
+            // Air Carve: +1.8 m/s air-strafe gain OR decisive mid-air directional carve at speed once per airtime
             if (_wasGrounded && !state.Grounded)
             {
                 _airStartSpeed = horizSpeed;
-                _airStrafeAwardedThisAirtime = false;
+                _airPeakHeadingChange = 0f;
+                _airLaunchDir = horizSpeed > 0.5f
+                    ? new Vector2(state.Velocity.x / horizSpeed, state.Velocity.z / horizSpeed)
+                    : new Vector2(Mathf.Sin(state.Yaw), Mathf.Cos(state.Yaw));
+                _airCarveAwardedThisAirtime = false;
             }
-            else if (!state.Grounded && !_airStrafeAwardedThisAirtime)
+            else if (!state.Grounded && !_airCarveAwardedThisAirtime)
             {
-                if (!moveEvents.PoleSlingshot && !moveEvents.LaunchPadTriggered &&
-                    horizSpeed >= _airStartSpeed + 2.0f)
+                if (!moveEvents.PoleSlingshot && !moveEvents.LaunchPadTriggered)
                 {
-                    _airStrafeAwardedThisAirtime = true;
-                    AwardMove(100, "AIR-STRAFE +2");
+                    bool gainedSpeed = horizSpeed >= _airStartSpeed + 1.8f;
+                    bool carvedTurn = false;
+                    if (horizSpeed >= 10.5f)
+                    {
+                        Vector2 curDir = new Vector2(state.Velocity.x / horizSpeed, state.Velocity.z / horizSpeed);
+                        float dot = Mathf.Clamp(Vector2.Dot(_airLaunchDir, curDir), -1f, 1f);
+                        float deg = Mathf.Acos(dot) * Mathf.Rad2Deg;
+                        if (deg > _airPeakHeadingChange) _airPeakHeadingChange = deg;
+                        carvedTurn = _airPeakHeadingChange >= 28f;
+                    }
+
+                    if (gainedSpeed || carvedTurn)
+                    {
+                        _airCarveAwardedThisAirtime = true;
+                        TriggerSkillAndFeed(StyleSkillKind.AirCarve);
+                    }
                 }
             }
             _wasGrounded = state.Grounded;
 
-            // Each second > 18 m/s -> +50
+            // Each second > 18 m/s -> +50 Overdrive bonus + minor combo hold grace
             if (horizSpeed > 18.0f)
             {
                 _highSpeedAccumSec += dt;
                 if (_highSpeedAccumSec >= 1.0f)
                 {
                     _highSpeedAccumSec -= 1.0f;
-                    _styleScore += 50;
-                    ShowStyleFeed("+50 OVERDRIVE (>18 m/s)");
+                    _styleTracker.AddOverdriveBonus(50);
+                    ShowStyleFeed("+50 OVERDRIVE (>18 m/s)", isStale: false);
                 }
             }
 
@@ -329,9 +422,10 @@ namespace JungleMomentum.Player
                     routeId,
                     finalMs,
                     _currentSplitsMs,
-                    _styleScore,
+                    StyleScore,
                     rank,
-                    out bool beatTime);
+                    out bool beatTime,
+                    PeakStyleRank);
 
                 _isNewRecord = beatTime;
                 _pbRecord = new RouteRecordData
@@ -348,45 +442,45 @@ namespace JungleMomentum.Player
                 route != null ? route.routeId : "default",
                 rank,
                 finalMs,
-                _styleScore,
+                StyleScore,
                 _isNewRecord);
 
             RunCompleted?.Invoke(this);
         }
 
-        private void TryAwardMove(string sourceKey, int points, string label, float cooldownSec)
+        private void TryTriggerSkillWithCooldown(string sourceKey, StyleSkillKind skill, float cooldownSec)
         {
             if (_sourceCooldowns.TryGetValue(sourceKey, out float readyAt) && _runClockSec < readyAt)
                 return;
 
             _sourceCooldowns[sourceKey] = _runClockSec + cooldownSec;
-            AwardMove(points, label);
+            TriggerSkillAndFeed(skill);
         }
 
-        private void AwardMove(int points, string label)
+        private void TriggerSkillAndFeed(StyleSkillKind skill)
         {
-            _styleScore += points;
-            string feed = $"+{points} {label}";
-
-            // SPEED CHAIN!: 3 moves within 4 s adds +200
-            while (_recentMoveTimes.Count > 0 && _runClockSec - _recentMoveTimes.Peek() > 4.0f)
-                _recentMoveTimes.Dequeue();
-
-            _recentMoveTimes.Enqueue(_runClockSec);
-            if (_recentMoveTimes.Count >= 3)
+            StyleSkillEventArgs ev = _styleTracker.TriggerSkill(skill);
+            string feed;
+            if (ev.IsStale)
             {
-                _recentMoveTimes.Clear();
-                _styleScore += 200;
-                feed += "  |  +200 SPEED CHAIN!";
+                feed = ev.AwardedPoints > 0
+                    ? $"+{ev.AwardedPoints} {ev.SkillLabel}  [STALE {Mathf.RoundToInt(ev.StaleFactor * 100f)}%]"
+                    : $"{ev.SkillLabel}  [STALE! MIX IT UP]";
+            }
+            else
+            {
+                string multTag = ev.VarietyMultiplier > 1.01f ? $"  x{ev.VarietyMultiplier:0.00} VARIETY" : string.Empty;
+                feed = $"+{ev.AwardedPoints} {ev.SkillLabel}{multTag}";
             }
 
-            ShowStyleFeed(feed);
+            ShowStyleFeed(feed, ev.IsStale);
         }
 
-        private void ShowStyleFeed(string text)
+        private void ShowStyleFeed(string text, bool isStale = false)
         {
             _lastStyleFeed = text;
-            _styleFeedTimer = 1.8f;
+            _lastStyleFeedWasStale = isStale;
+            _styleFeedTimer = 1.9f;
         }
 
         private void TriggerSplitFlash(string label, int slotIndex, int splitMs)
@@ -408,15 +502,37 @@ namespace JungleMomentum.Player
             };
         }
 
-        public static ChemistryRank EvaluateRank(int styleScore, int elapsedMs, RouteDefinition def)
+        public static ChemistryRank EvaluateRank(
+            int styleScore,
+            int elapsedMs,
+            RouteDefinition def,
+            StyleRank peakStyleRank = StyleRank.D,
+            int fallOrRespawnCount = 0)
         {
-            int target = def != null ? Mathf.Max(1, def.styleTarget) : 1200;
-            int par = def != null ? def.parTimeMs : 28000;
-            float ratio = (float)styleScore / target;
+            int target = def != null ? Mathf.Max(1, def.styleTarget) : 2600;
+            int par = def != null ? def.parTimeMs : 62000;
+            int twoStarMs = def != null ? def.EffectiveTwoStarTimeMs : 88000;
+            StyleRank minThreeStarRank = def != null ? def.threeStarMinPeakStyleRank : StyleRank.S;
+            bool requireZeroFalls = def == null || def.threeStarRequiresZeroFalls;
 
-            if (styleScore >= target && elapsedMs <= par) return ChemistryRank.S;
-            if (ratio >= 0.70f) return ChemistryRank.A;
-            if (ratio >= 0.40f) return ChemistryRank.B;
+            float ratio = (float)styleScore / target;
+            bool underPar = elapsedMs > 0 && elapsedMs <= par;
+            bool underTwoStar = elapsedMs > 0 && elapsedMs <= twoStarMs;
+            bool zeroFallsOk = !requireZeroFalls || fallOrRespawnCount == 0;
+
+            // Strict 3-Star / S-Rank: tight par time + Style score target + Style rank >= S + zero falls/respawns
+            if (underPar && styleScore >= target && peakStyleRank >= minThreeStarRank && zeroFallsOk)
+                return ChemistryRank.S;
+
+            // Fair 2-Star / A-Rank: solid pace + good style (or under par with decent style / minor fall)
+            if ((underTwoStar && (ratio >= 0.60f || peakStyleRank >= StyleRank.A)) ||
+                (underPar && ratio >= 0.45f))
+                return ChemistryRank.A;
+
+            // Fair 1-Star / B-Rank or C-Rank: finishing always unlocks the Date Scene
+            if (ratio >= 0.35f || peakStyleRank >= StyleRank.B || underTwoStar)
+                return ChemistryRank.B;
+
             return ChemistryRank.C;
         }
 

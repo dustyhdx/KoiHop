@@ -39,11 +39,11 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 01d0af52d79c2364baa925df57e64253, type: 3}
+        m_Texture: {fileID: 2800000, guid: d8f9d8fef5ecc5c489b3bba3abdf7b4e, type: 3}
         m_Scale: {x: 0.22, y: 0.22}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: 704c05607dd8c584180e18473637e434, type: 3}
+        m_Texture: {fileID: 2800000, guid: 7692ad86cbc28394aaaf4b1bfa544968, type: 3}
         m_Scale: {x: 0.22, y: 0.22}
         m_Offset: {x: 0, y: 0}
     - _DetailAlbedoMap:
@@ -101,7 +101,7 @@ Material:
     - _AlphaToMask: 0
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
-    - _BumpScale: 1.38
+    - _BumpScale: 1.25
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
     - _Cull: 2
@@ -120,23 +120,23 @@ Material:
     - _QueueOffset: 0
     - _ReceiveFog: 1
     - _ReceiveShadows: 1
-    - _RimStrength: 0.1
+    - _RimStrength: 0.07
     - _ScreenSpaceReflections: 1
     - _ScreenSpaceReflectionsContributeTransparent: 1
-    - _Smoothness: 0.24
+    - _Smoothness: 0.18
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
     - _Surface: 0
-    - _TileScale: 3.2
-    - _TopMossStrength: 0.14
+    - _TileScale: 5.4
+    - _TopMossStrength: 0.03
     - _TriplanarSharpness: 5
     - _WorkflowMode: 1
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 1, g: 0.6476102, b: 0.79816175, a: 1}
+    - _BaseColor: {r: 0.739, g: 0.5541856, b: 0.66398895, a: 1}
     - _Color: {r: 1, g: 0.16470584, b: 0.5215686, a: 1}
     - _EmissionColor: {r: 0.6854902, g: 0.07450981, b: 0.33529413, a: 0.95}
     - _RimColor: {r: 1, g: 0.93, b: 0.78, a: 1}

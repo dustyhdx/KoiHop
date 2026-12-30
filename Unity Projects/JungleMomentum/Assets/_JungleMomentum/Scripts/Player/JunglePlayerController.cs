@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using Unity.Cinemachine;
@@ -10,9 +11,10 @@ namespace JungleMomentum.Player
 {
     /// <summary>
     /// 120 Hz fixed-timestep player controller driving KinetaPhysics + DualMassSystem,
-    /// raw unsmoothed mouse look in Update, visual-only position interpolation,
-    /// third-person Cinemachine default + V first-person toggle, and live character profile swapping.
+    /// smooth 360-degree free-orbit third-person Cinemachine camera + V realistic forehead-anchored
+    /// first-person POV with persistent FOV setting, and live character profile swapping.
     /// </summary>
+    [DefaultExecutionOrder(-20)]
     public class JunglePlayerController : MonoBehaviour
     {
         [Header("References")]
@@ -32,8 +34,23 @@ namespace JungleMomentum.Player
         [Header("Input & Camera Settings")]
         [Range(0.3f, 6.0f)] [SerializeField] private float mouseSensitivity = 1.8f;
         [Range(90f, 115f)] [SerializeField] private float horizontalFov = 103f;
+        [Range(60f, 115f)] [SerializeField] private float firstPersonFov = 95f;
         [SerializeField] private float thirdPersonFovBoostScale = 0.55f;
         [SerializeField] private float firstPersonSwayScale = 0.055f;
+        [SerializeField] private float thirdPersonFollowSmoothXZ = 18f;
+        [SerializeField] private float thirdPersonFollowSmoothY = 14f;
+        [SerializeField] private float thirdPersonOrbitSmooth = 22f;
+
+        // Micro ground-vibration camera shake / rebound punch (Slam-Bounce tactile feel)
+        private float _vibTime;
+        private float _vibDuration;
+        private float _vibAmplitude;
+        private float _vibRebound;
+        private float _vibSeed;
+        private float _fovBreathPhase;
+        private float _whipRollPulse;
+        private float _smoothedDutchDeg;
+        private bool _dynamicCameraRollEnabled = true;
 
         private PlayerPhysicsState _state;
         private readonly DualMassSystem _dualMass = new DualMassSystem();
@@ -44,6 +61,10 @@ namespace JungleMomentum.Player
 
         private float _yawRad;
         private float _pitchRad;
+
+        private Vector3 _tpSmoothedPivotPos;
+        private Quaternion _tpSmoothedPivotRot = Quaternion.identity;
+        private bool _tpCameraInitialized;
 
         private bool _isFirstPerson;
         private bool _isPaused;
@@ -70,6 +91,43 @@ namespace JungleMomentum.Player
         public string LastTechniqueBanner => _techniqueBannerTimer > 0f ? _lastTechniqueBanner : string.Empty;
         public float TechniqueBannerAlpha => Mathf.Clamp01(_techniqueBannerTimer / 0.35f);
         public float HorizontalSpeed => KinetaPhysics.HorizontalSpeed(_state.Velocity);
+        public float FirstPersonFov => firstPersonFov;
+        public float MouseSensitivity => mouseSensitivity;
+
+        public void SetFirstPersonFov(float fov)
+        {
+            firstPersonFov = Mathf.Clamp(fov, SaveDataManager.MinFirstPersonFov, SaveDataManager.MaxFirstPersonFov);
+            SaveDataManager.SetFirstPersonFov(firstPersonFov);
+            UpdateCameraLenses();
+        }
+
+        public void SetMouseSensitivity(float sens)
+        {
+            mouseSensitivity = Mathf.Clamp(sens, SaveDataManager.MinMouseSensitivity, SaveDataManager.MaxMouseSensitivity);
+            SaveDataManager.SetMouseSensitivity(mouseSensitivity);
+        }
+
+        /// <summary>
+        /// Triggers a crisp, tactile, restrained ground-vibration micro-shake and vertical rebound punch
+        /// scaled proportionally to impact velocity and character GluteMass.
+        /// </summary>
+        public void TriggerImpactVibration(float impactSpeed, float glutealMass, bool isSlamBounce)
+        {
+            float speedScale = Mathf.Clamp01(Mathf.InverseLerp(8f, 24f, impactSpeed));
+            float massScale = Mathf.Lerp(0.55f, 1.30f, Mathf.Clamp01((glutealMass - 0.5f) / 1.5f));
+            float typeBoost = isSlamBounce ? 1.0f : 0.62f;
+            float amp = (0.022f + 0.045f * speedScale) * massScale * typeBoost;
+            float rebound = (0.032f + 0.055f * speedScale) * massScale * (isSlamBounce ? 1.15f : 0.72f);
+
+            if (amp >= _vibAmplitude * 0.65f)
+            {
+                _vibTime = 0f;
+                _vibDuration = isSlamBounce ? 0.22f : 0.16f;
+                _vibAmplitude = Mathf.Clamp(amp, 0.015f, 0.095f);
+                _vibRebound = Mathf.Clamp(rebound, 0.02f, 0.12f);
+                _vibSeed = UnityEngine.Random.Range(0f, 100f);
+            }
+        }
 
         public event Action<CharacterPhysicsProfile> ProfileChanged;
         public event Action<string> TechniqueTriggered;
@@ -93,11 +151,54 @@ namespace JungleMomentum.Player
             if (castRigManager == null)
                 castRigManager = GetComponent<CharacterCastRigManager>();
 
+            firstPersonFov = SaveDataManager.GetFirstPersonFov();
+            mouseSensitivity = SaveDataManager.GetMouseSensitivity();
+            _dynamicCameraRollEnabled = SaveDataManager.GetDynamicCameraRollEnabled();
+            SaveDataManager.SettingsChanged += OnSavedSettingsChanged;
+
+            ConfigureCinemachineDefaults();
+
             SyncProfileIndex();
             ActivateCastRigForCurrentProfile();
             ResetToSpawn();
             ApplyCameraMode(false);
             SetPaused(false);
+        }
+
+        private void OnDestroy()
+        {
+            SaveDataManager.SettingsChanged -= OnSavedSettingsChanged;
+        }
+
+        private void OnSavedSettingsChanged()
+        {
+            firstPersonFov = SaveDataManager.GetFirstPersonFov();
+            mouseSensitivity = SaveDataManager.GetMouseSensitivity();
+            _dynamicCameraRollEnabled = SaveDataManager.GetDynamicCameraRollEnabled();
+            UpdateCameraLenses();
+        }
+
+        private void ConfigureCinemachineDefaults()
+        {
+            if (thirdPersonCamera != null)
+            {
+                LensSettings lens = thirdPersonCamera.Lens;
+                lens.NearClipPlane = 0.06f;
+                thirdPersonCamera.Lens = lens;
+
+                var tpf = thirdPersonCamera.GetComponent<CinemachineThirdPersonFollow>();
+                if (tpf != null)
+                {
+                    tpf.Damping = new Vector3(0.08f, 0.12f, 0.08f);
+                }
+            }
+
+            if (firstPersonCamera != null)
+            {
+                LensSettings lens = firstPersonCamera.Lens;
+                lens.NearClipPlane = 0.06f;
+                firstPersonCamera.Lens = lens;
+            }
         }
 
         public void ConfigureReferences(
@@ -130,6 +231,7 @@ namespace JungleMomentum.Player
             _prevSimPos = spawnPos;
             _currSimPos = spawnPos;
             transform.position = spawnPos;
+            _tpCameraInitialized = false;
 
             DualMassSettings dmSettings = BuildDualMassSettings();
             _cachedModifiers = activeProfile != null ? activeProfile.ComputeModifiers() : PhysicsModifiers.Default;
@@ -161,11 +263,12 @@ namespace JungleMomentum.Player
             DualMassSettings dmSettings = BuildDualMassSettings();
             _dualMass.Reset(_state.Velocity, _state.Grounded, in dmSettings);
 
-            ActivateCastRigForCurrentProfile();
+            float preservedBodyYawDeg = (!_isFirstPerson && visualRig != null) ? visualRig.CurrentModelYawDeg : (_yawRad * Mathf.Rad2Deg);
+            ActivateCastRigForCurrentProfile(preservedBodyYawDeg);
 
             if (visualRig != null)
             {
-                visualRig.ApplyProfile(activeProfile, _yawRad * Mathf.Rad2Deg);
+                visualRig.ApplyProfile(activeProfile, preservedBodyYawDeg);
                 visualRig.SetFirstPersonHeadHidden(_isFirstPerson);
             }
 
@@ -173,10 +276,11 @@ namespace JungleMomentum.Player
             ShowTechnique($"{activeProfile.displayName.ToUpperInvariant()} · {activeProfile.GetDistributionLabel().ToUpperInvariant()}");
         }
 
-        private void ActivateCastRigForCurrentProfile()
+        private void ActivateCastRigForCurrentProfile(float? overrideBodyYawDeg = null)
         {
             if (castRigManager == null) return;
-            VrmCharacterRig switched = castRigManager.ActivateForProfile(activeProfile, _yawRad * Mathf.Rad2Deg, _isFirstPerson);
+            float targetBodyYaw = overrideBodyYawDeg ?? (_yawRad * Mathf.Rad2Deg);
+            VrmCharacterRig switched = castRigManager.ActivateForProfile(activeProfile, targetBodyYaw, _isFirstPerson);
             if (switched != null)
                 visualRig = switched;
         }
@@ -229,14 +333,16 @@ namespace JungleMomentum.Player
 
             if (!_controlLocked)
             {
-                // Pause / cursor lock toggle
+                // Pause / cursor lock toggle (ignore clicks over interactive Pause UI like the FOV slider!)
                 if (kb != null && kb.escapeKey.wasPressedThisFrame)
                 {
                     SetPaused(!_isPaused);
                 }
                 else if (_isPaused && mouse != null && mouse.leftButton.wasPressedThisFrame)
                 {
-                    SetPaused(false);
+                    bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+                    if (!overUi)
+                        SetPaused(false);
                 }
             }
 
@@ -289,16 +395,18 @@ namespace JungleMomentum.Player
                 if (kb.eKey.wasPressedThisFrame) _pendingInteractPress = true;
             }
 
-            // Raw mouse look applied immediately in Update with ZERO smoothing
+            // Mouse orbit / look input applied immediately in Update (camera follow & orbit smooth in LateUpdate)
             if (!_controlLocked && !_isPaused && mouse != null)
             {
                 Vector2 delta = mouse.delta.ReadValue();
                 float degPerCount = mouseSensitivity * 0.022f;
                 _yawRad += delta.x * degPerCount * Mathf.Deg2Rad;
+                float minPitch = _isFirstPerson ? -89f : -72f;
+                float maxPitch = _isFirstPerson ? 89f : 78f;
                 _pitchRad = Mathf.Clamp(
                     _pitchRad + delta.y * degPerCount * Mathf.Deg2Rad,
-                    -89f * Mathf.Deg2Rad,
-                    89f * Mathf.Deg2Rad);
+                    minPitch * Mathf.Deg2Rad,
+                    maxPitch * Mathf.Deg2Rad);
 
                 _state.Yaw = _yawRad;
                 _state.Pitch = _pitchRad;
@@ -310,8 +418,6 @@ namespace JungleMomentum.Player
                 : 1f;
             transform.position = _controlLocked ? _currSimPos : Vector3.Lerp(_prevSimPos, _currSimPos, alpha);
 
-            UpdateCameraRig();
-
             if (visualRig != null)
             {
                 visualRig.UpdateRig(
@@ -322,6 +428,13 @@ namespace JungleMomentum.Player
                     _isFirstPerson,
                     Time.deltaTime);
             }
+        }
+
+        private void LateUpdate()
+        {
+            // Runs at execution order -20: AFTER VrmCharacterRig.LateUpdate (-50) poses Head/Eye bones,
+            // and BEFORE CinemachineBrain.LateUpdate (0) samples CameraPivot / FirstPersonAnchor!
+            UpdateCameraRig();
         }
 
         private void FixedUpdate()
@@ -382,16 +495,19 @@ namespace JungleMomentum.Player
             if (moveEvents.WallJumped)
                 GameplayAudioEvents.RaiseWallKicked(_state.Position, _state.WallSide);
             if (moveEvents.PoleSlingshot)
+            {
                 GameplayAudioEvents.RaisePoleLaunched(_state.Position, _state.LastPoleId);
+                if (visualRig != null)
+                    visualRig.NotifyPoleLaunch(KinetaPhysics.HorizontalSpeed(_state.Velocity));
+            }
             if (dmEvents.InertiaWhipTriggered)
             {
                 GameplayAudioEvents.RaiseInertiaWhipped(_state.Position);
+                Vector3 r = KinetaPhysics.RightFromYaw(_state.Yaw);
+                float latSign = Vector3.Dot(_state.Velocity, r) >= 0f ? 1f : -1f;
+                _whipRollPulse = Mathf.Clamp(latSign * 4.8f, -5.5f, 5.5f);
                 if (visualRig != null)
-                {
-                    Vector3 r = KinetaPhysics.RightFromYaw(_state.Yaw);
-                    float latSign = Vector3.Dot(_state.Velocity, r) >= 0f ? 1f : -1f;
                     visualRig.NotifyInertiaWhip(latSign);
-                }
             }
             if (dmEvents.SlamBounceTriggered)
                 GameplayAudioEvents.RaiseSlamBounced(_state.Position, moveEvents.ImpactSpeed);
@@ -399,18 +515,16 @@ namespace JungleMomentum.Player
             if (moveEvents.Landed && moveEvents.ImpactSpeed >= DualMassSystem.SlamImpactMinSpeed && visualRig != null)
             {
                 visualRig.NotifySlamImpact(moveEvents.ImpactSpeed);
-                Color accent = activeProfile != null ? activeProfile.accentColor : Color.yellow;
-                visualRig.TriggerSlamShockwave(_state.Position, accent);
+                float gMass = activeProfile != null ? activeProfile.glutealMass : 1.0f;
+                TriggerImpactVibration(moveEvents.ImpactSpeed, gMass, isSlamBounce: false);
             }
 
             if (dmEvents.SlamBounceTriggered)
             {
                 ShowTechnique("SLAM-BOUNCE!");
-                if (visualRig != null)
-                {
-                    Color accent = activeProfile != null ? activeProfile.accentColor : Color.yellow;
-                    visualRig.TriggerSlamShockwave(_state.Position, accent);
-                }
+                float gMass = activeProfile != null ? activeProfile.glutealMass : 1.0f;
+                float effSpeed = Mathf.Max(moveEvents.ImpactSpeed, 15.5f);
+                TriggerImpactVibration(effSpeed, gMass, isSlamBounce: true);
             }
             else if (dmEvents.InertiaWhipTriggered)
             {
@@ -427,12 +541,6 @@ namespace JungleMomentum.Player
             }
 
             PhysicsStepped?.Invoke(_state, moveEvents, dmEvents, dt);
-        }
-
-        private void LateUpdate()
-        {
-            // Keep camera pivot locked to the latest raw mouse look before Cinemachine resolves
-            UpdateCameraRig();
         }
 
         private MovementInput ReadMovementInput()
@@ -503,59 +611,128 @@ namespace JungleMomentum.Player
 
             if (visualRig != null)
                 visualRig.SetFirstPersonHeadHidden(firstPerson);
+
+            UpdateCameraLenses();
         }
 
         private void UpdateCameraRig()
         {
+            float dt = Mathf.Max(0.0001f, Time.deltaTime);
             Vector3 right = KinetaPhysics.RightFromYaw(_yawRad);
+            Vector3 fwdHoriz = KinetaPhysics.ForwardFromYaw(_yawRad);
             Vector3 leanWorldOffset = right * _state.LeanOffset;
+            Quaternion targetLookRot = Quaternion.Euler(-_pitchRad * Mathf.Rad2Deg, _yawRad * Mathf.Rad2Deg, 0f);
 
-            if (cameraPivot != null)
+            // Micro ground-vibration & rebound camera offset (subtle, damped, tactile)
+            Vector3 vibWorldOffset = Vector3.zero;
+            float vibPitchDeg = 0f;
+            if (_vibDuration > 0f && _vibTime < _vibDuration)
             {
-                // Keep 3rd-person camera pivot cleanly elevated during crouch/slide and upward pitch so the boom never clips into the floor
-                float basePivotY = Mathf.Max(_state.EyeHeight, _state.IsCrouching || _state.IsSliding ? 1.18f : _state.EyeHeight);
-                float estCamDrop = Mathf.Max(0f, Mathf.Sin(_pitchRad) * 3.6f);
-                float minFloorClearance = 0.45f;
-                float requiredPivotY = estCamDrop + minFloorClearance;
-                float finalPivotY = _state.Grounded ? Mathf.Max(basePivotY, requiredPivotY) : basePivotY;
-
-                cameraPivot.position = transform.position + new Vector3(0f, finalPivotY, 0f) + leanWorldOffset;
-                cameraPivot.rotation = Quaternion.Euler(-_pitchRad * Mathf.Rad2Deg, _yawRad * Mathf.Rad2Deg, 0f);
+                _vibTime += dt;
+                float u = Mathf.Clamp01(_vibTime / _vibDuration);
+                float env = Mathf.Pow(1f - u, 2.2f);
+                // Crisp downward dip then soft elastic upward rebound
+                float dipWave = -Mathf.Sin(u * Mathf.PI) * Mathf.Exp(-u * 3.8f) + Mathf.Sin(u * Mathf.PI * 2.1f) * 0.25f * env;
+                float microX = Mathf.Sin((u * 34f) + _vibSeed) * _vibAmplitude * 0.45f * env;
+                float microY = (dipWave * _vibRebound) + Mathf.Cos((u * 42f) + _vibSeed * 1.3f) * _vibAmplitude * 0.55f * env;
+                vibWorldOffset = right * microX + Vector3.up * microY;
+                vibPitchDeg = dipWave * _vibRebound * 10.5f;
+                if (_vibTime >= _vibDuration)
+                    _vibAmplitude = 0f;
             }
 
+            Quaternion vibRot = Quaternion.Euler(vibPitchDeg, 0f, 0f);
+
+            // 1. Smooth 360-degree Free-Orbit Third-Person Pivot
+            if (cameraPivot != null)
+            {
+                // Keep 3rd-person pivot elevated cleanly during slide/crouch and low-angle orbits so the camera never clips the floor
+                float basePivotY = Mathf.Max(_state.EyeHeight * 0.94f, _state.IsCrouching || _state.IsSliding ? 1.15f : _state.EyeHeight * 0.94f);
+                float estCamDrop = Mathf.Max(0f, Mathf.Sin(_pitchRad) * 3.55f);
+                float requiredPivotY = estCamDrop + 0.48f;
+                float finalPivotY = _state.Grounded ? Mathf.Max(basePivotY, requiredPivotY) : basePivotY;
+
+                Vector3 targetPivotPos = transform.position + new Vector3(0f, finalPivotY, 0f) + leanWorldOffset;
+                if (!_tpCameraInitialized)
+                {
+                    _tpSmoothedPivotPos = targetPivotPos;
+                    _tpSmoothedPivotRot = targetLookRot;
+                    _tpCameraInitialized = true;
+                }
+                else
+                {
+                    float txz = 1f - Mathf.Exp(-thirdPersonFollowSmoothXZ * dt);
+                    float ty = 1f - Mathf.Exp(-thirdPersonFollowSmoothY * dt);
+                    float trot = 1f - Mathf.Exp(-thirdPersonOrbitSmooth * dt);
+                    _tpSmoothedPivotPos = new Vector3(
+                        Mathf.Lerp(_tpSmoothedPivotPos.x, targetPivotPos.x, txz),
+                        Mathf.Lerp(_tpSmoothedPivotPos.y, targetPivotPos.y, ty),
+                        Mathf.Lerp(_tpSmoothedPivotPos.z, targetPivotPos.z, txz));
+                    _tpSmoothedPivotRot = Quaternion.Slerp(_tpSmoothedPivotRot, targetLookRot, trot);
+                }
+
+                cameraPivot.position = _tpSmoothedPivotPos + vibWorldOffset;
+                cameraPivot.rotation = _tpSmoothedPivotRot * vibRot;
+            }
+
+            // 2. Original First-Person Anchor (raw unsmoothed mouse look + clamped Dual-Mass inertia sway + forward clearance)
+            //    Gracefully suppress shake/roll in First-Person when Dynamic Camera Motion is off for comfort.
             if (firstPersonAnchor != null)
             {
-                Vector3 fwdHoriz = KinetaPhysics.ForwardFromYaw(_yawRad);
                 Vector3 rawSway = _dualMass.UpperBody.Offset * firstPersonSwayScale;
-                // Keep 1st-person inertia sway strictly lateral/vertical and clamped, with forward neck clearance so Dual-Mass bounce never clips head/neck
                 float latSway = Mathf.Clamp(Vector3.Dot(rawSway, right), -0.035f, 0.035f);
                 float vertSway = Mathf.Clamp(rawSway.y, -0.035f, 0.035f);
                 Vector3 clampedSway = right * latSway + Vector3.up * vertSway;
                 Vector3 forwardClearance = fwdHoriz * 0.20f;
+                float fpVibScale = _dynamicCameraRollEnabled ? 0.35f : 0f;
 
-                firstPersonAnchor.position = transform.position + new Vector3(0f, _state.EyeHeight, 0f) + leanWorldOffset + forwardClearance + clampedSway;
-                firstPersonAnchor.rotation = Quaternion.Euler(-_pitchRad * Mathf.Rad2Deg, _yawRad * Mathf.Rad2Deg, 0f);
+                firstPersonAnchor.position = transform.position + new Vector3(0f, _state.EyeHeight, 0f) + leanWorldOffset + forwardClearance + clampedSway + vibWorldOffset * fpVibScale;
+                firstPersonAnchor.rotation = targetLookRot * (_dynamicCameraRollEnabled ? Quaternion.Slerp(Quaternion.identity, vibRot, 0.35f) : Quaternion.identity);
             }
 
+            UpdateCameraLenses();
+        }
+
+        private void UpdateCameraLenses()
+        {
+            float dt = Mathf.Max(0.0001f, Time.deltaTime);
             float aspect = mainCamera != null && mainCamera.aspect > 0.1f ? mainCamera.aspect : (16f / 9f);
-            float rawFovBoost = _state.SprintBlend * KinetaPhysics.SprintFovBoostMax + _state.FovPulse;
-            float fovBoost = _isFirstPerson ? rawFovBoost : rawFovBoost * thirdPersonFovBoostScale;
-            float targetHFov = Mathf.Clamp(horizontalFov + fovBoost, 90f, 126f);
-            float targetVFov = Camera.HorizontalToVerticalFieldOfView(targetHFov, aspect);
+            float speed = HorizontalSpeed;
+            float highSpeedNorm = Mathf.InverseLerp(18f, 30f, speed);
+            _fovBreathPhase += dt * Mathf.Lerp(1.6f, 2.8f, highSpeedNorm);
+            float organicBreath = highSpeedNorm > 0.01f
+                ? (Mathf.Sin(_fovBreathPhase) * 0.65f + 1.85f) * highSpeedNorm
+                : 0f;
+
+            // Subtle dynamic Dutch angle roll (softly capped to ±5.5 deg) during Wall-Runs & hard Inertia Whips!
+            // Gracefully disabled in First-Person for motion comfort, and toggleable via Smartphone Settings.
+            _whipRollPulse = Mathf.Lerp(_whipRollPulse, 0f, 1f - Mathf.Exp(-7.5f * dt));
+            float wallDutch = _state.IsWallRunning ? Mathf.Clamp(_state.WallSide * 4.4f, -4.5f, 4.5f) : 0f;
+            float rawDutch = Mathf.Clamp(wallDutch + _whipRollPulse + Mathf.Clamp(_state.CameraRollDeg * 0.35f, -3.5f, 3.5f), -5.5f, 5.5f);
+            float targetTpDutch = _dynamicCameraRollEnabled ? rawDutch : 0f;
+            _smoothedDutchDeg = Mathf.Lerp(_smoothedDutchDeg, targetTpDutch, 1f - Mathf.Exp(-10f * dt));
+
+            float rawFovBoost = _state.SprintBlend * KinetaPhysics.SprintFovBoostMax + _state.FovPulse + organicBreath;
+            float tpHFov = Mathf.Clamp(horizontalFov + rawFovBoost * thirdPersonFovBoostScale, 88f, 122f);
+            float fpHFov = Mathf.Clamp(firstPersonFov + rawFovBoost * 0.85f, 60f, 126f);
+
+            float tpVFov = Camera.HorizontalToVerticalFieldOfView(tpHFov, aspect);
+            float fpVFov = Camera.HorizontalToVerticalFieldOfView(fpHFov, aspect);
 
             if (thirdPersonCamera != null)
             {
                 LensSettings lens = thirdPersonCamera.Lens;
-                lens.FieldOfView = targetVFov;
-                lens.Dutch = _state.CameraRollDeg;
+                lens.FieldOfView = tpVFov;
+                lens.Dutch = _smoothedDutchDeg;
                 thirdPersonCamera.Lens = lens;
             }
 
             if (firstPersonCamera != null)
             {
                 LensSettings lens = firstPersonCamera.Lens;
-                lens.FieldOfView = targetVFov;
-                lens.Dutch = _state.CameraRollDeg;
+                lens.FieldOfView = fpVFov;
+                // Keep First-Person completely horizon-level (0 Dutch) for clean comfort!
+                lens.Dutch = 0f;
                 firstPersonCamera.Lens = lens;
             }
         }
@@ -565,14 +742,7 @@ namespace JungleMomentum.Player
             if (activeProfile == null)
                 return DualMassSettings.UnmodifiedZeroFeedback;
 
-            return new DualMassSettings
-            {
-                UpperTorsoMass = activeProfile.upperTorsoMass,
-                GlutealMass = activeProfile.glutealMass,
-                Stiffness = activeProfile.stiffness,
-                DampingRatio = activeProfile.dampingRatio,
-                FeedbackStrength = activeProfile.feedbackStrength
-            };
+            return activeProfile.ToDualMassSettings();
         }
 
         private void SyncProfileIndex()

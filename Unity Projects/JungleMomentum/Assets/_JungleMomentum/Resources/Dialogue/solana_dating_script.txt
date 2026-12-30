@@ -1,0 +1,237 @@
+# SOLANA
+# Tags on "You:" lines describe Solana's sprite and framing while the player speaks.
+# [Choice] options are the player's line or action. Play one [Branch], then continue at [Merge].
+
+
+=== PROFILE CARD ===
+
+Name: Solana
+Bio: "I ring the bells and make the tea. If you say four o'clock, I'll assume you mean it."
+Tags: Strong Tea | Ferry Watching | Mends Things
+
+
+=== DATE 1 (1 HEART): FOUR O'CLOCK ===
+# The seawall behind the convent guesthouse. Late afternoon. Solana sits very straight, a thermos beside her.
+
+[Expression: neutral] [Camera: medium] Solana: "You came."
+
+[Expression: neutral] [Camera: medium] You: "You said four o'clock."
+
+[Expression: neutral] [Camera: medium] Solana: *checks the bell tower* "I did. Most people hear 'around four.'"
+
+[Expression: neutral] [Camera: medium] Solana: *unscrews the thermos* "Tea. For the gate you fixed."
+
+[Expression: neutral] [Camera: medium] You: "I oiled one hinge."
+
+[Expression: smirk] [Camera: medium] Solana: "It had been screaming since Easter. Some of us had started answering it."
+
+[Expression: neutral] [Camera: medium] Solana: *sets two cups on the stone, exactly a hand apart* "Sit. It's still warm."
+
+[Choice: D1-C1]
+A: "Two cups. You were pretty sure I'd show."
+B: *Sit beside her and say nothing.*
+C: "So what do you usually do out here?"
+
+[Branch: D1-C1-A]
+[Expression: neutral] [Camera: medium] Solana: "Sure is a strong word. I would have used both."
+[Expression: smirk] [Camera: medium] Solana: "One at a time. I'm not an animal."
+
+[Branch: D1-C1-B]
+[Expression: surprised] [Camera: close-up] Solana: *glances over and waits for you to start talking. You don't.* "...Oh."
+[Expression: soft] [Camera: medium] Solana: "Good. Most people start before they've finished sitting down."
+
+[Branch: D1-C1-C]
+[Expression: neutral] [Camera: medium] Solana: "This."
+[Expression: neutral] [Camera: medium] Solana: "Sometimes I count ferries. It's every bit as exciting as it sounds."
+
+[Merge: D1-C1]
+[Expression: annoyed] [Camera: medium] Solana: *without looking, moves the biscuit tin to her other side* "No."
+
+[Expression: neutral] [Camera: medium] Solana: "Not you. Him." *nods at a gull on the wall* "We call him the Bishop."
+
+[Expression: neutral] [Camera: medium] You: "Why the Bishop?"
+
+[Expression: neutral] [Camera: medium] Solana: "He arrives without notice, eats everything, and expects us to be honored."
+
+[Expression: spacey] [Camera: medium] Solana: *watches the water for a while* "...The 4:40's late."
+
+[Expression: neutral] [Camera: medium] You: "Does that matter?"
+
+[Expression: spacey] [Camera: medium] Solana: "Someone on the other side keeps checking the time."
+
+[Choice: D1-C2]
+A: "Do you ever want to be on it?"
+B: "You notice a lot, for someone who looks like she isn't paying attention."
+
+[Branch: D1-C2-A]
+[Expression: neutral] [Camera: close-up] Solana: *considers this longer than you expected* "Some mornings."
+[Expression: smirk] [Camera: medium] Solana: "Then I remember I get seasick. It settles the theology."
+
+[Branch: D1-C2-B]
+[Expression: surprised] [Camera: close-up] Solana: "I don't look like that."
+[Expression: neutral] [Camera: medium] Solana: *a pause* "...Do I?"
+
+[Merge: D1-C2]
+[Expression: neutral] [Camera: medium] Solana: *stands as the bell begins, brushes crumbs from her skirt* "Vespers."
+
+[Expression: neutral] [Camera: medium] You: "Already?"
+
+[Expression: neutral] [Camera: medium] Solana: *holds out the thermos* "Take it. There's some left."
+
+[Expression: neutral] [Camera: medium] You: "Then I'd have to bring it back."
+
+[Expression: soft] [Camera: close-up] Solana: *a small pause* "Yes. You would."
+
+
+=== DATE 2 (2 HEARTS): LOOSE THREADS ===
+# The guesthouse kitchen after supper. Hard rain. The thermos, returned, stands on the table.
+
+[Expression: neutral] [Camera: medium] Solana: "You're wet."
+
+[Expression: neutral] [Camera: medium] You: "It's raining."
+
+[Expression: neutral] [Camera: medium] Solana: *hands you a towel, already warm from the stove* "I'd heard."
+
+[Expression: neutral] [Camera: medium] Solana: "Jacket. Your second button was hanging by a thread last time. Now it's hanging by optimism."
+
+[Expression: neutral] [Camera: medium] Solana: *threads a needle on the first try* "Sit still."
+
+[Choice: D2-C1]
+A: "You've been thinking about that button since the seawall?"
+B: "Who taught you to do that so fast?"
+C: "I can sew it on myself, you know."
+
+[Branch: D2-C1-A]
+[Expression: blush] [Camera: close-up] Solana: *the needle stops* "It was a very distracting button."
+[Expression: annoyed] [Camera: medium] Solana: "Sit stiller."
+
+[Branch: D2-C1-B]
+[Expression: soft] [Camera: medium] Solana: "Sister Agathe. She was eighty-six and she cheated at cards."
+[Expression: smirk] [Camera: medium] Solana: "She would have made me unpick this one. Twice."
+
+[Branch: D2-C1-C]
+[Expression: smirk] [Camera: medium] Solana: "Then why haven't you?"
+[Expression: neutral] [Camera: medium] Solana: "Exactly. Hold the collar."
+
+[Merge: D2-C1]
+[Expression: neutral] [Camera: medium] Solana: *snips the thread and slides a mug toward you* "No sugar. You didn't miss it last time."
+
+[Expression: neutral] [Camera: medium] You: "I like your tie. I didn't expect yellow."
+
+[Expression: soft] [Camera: medium] Solana: *touches the knot* "Sister Agathe's idea. Wear one thing they can see from the boat."
+
+[Expression: soft] [Camera: medium] Solana: "She's been gone since January. I haven't found a reason to stop."
+
+[Expression: spacey] [Camera: medium] Solana: *the rain gets louder. She looks at the window for a long moment.*
+
+[Expression: neutral] [Camera: medium] Solana: "The prioress asked about my final vows today. They're in spring."
+
+[Expression: neutral] [Camera: medium] Solana: *rethreads the needle, though nothing else is torn* "I've had my answer ready for two years."
+
+[Expression: soft] [Camera: close-up] Solana: "It didn't come out."
+
+[Choice: D2-C2]
+A: "You don't have to have an answer tonight."
+B: "What stopped it?"
+C: *Gently take the needle from her and set it down.*
+
+[Branch: D2-C2-A]
+[Expression: neutral] [Camera: medium] Solana: "No. I have until the thaw."
+[Expression: soft] [Camera: close-up] Solana: "...It's nice to hear it from someone who isn't counting."
+
+[Branch: D2-C2-B]
+[Expression: blush] [Camera: close-up] Solana: *looks at you a moment too long* "I'm still checking."
+[Expression: neutral] [Camera: medium] Solana: "Drink your tea."
+
+[Branch: D2-C2-C]
+[Expression: surprised] [Camera: close-up] Solana: "I wasn't going to hurt anyone with it."
+[Expression: soft] [Camera: medium] Solana: *leaves her empty hand near yours* "...Though I may have been about to sew the tablecloth."
+
+[Merge: D2-C2]
+[Expression: neutral] [Camera: medium] Solana: *takes a black umbrella from the hook and holds it out* "Here."
+
+[Expression: neutral] [Camera: medium] You: "Is this another thing I have to bring back?"
+
+[Expression: smirk] [Camera: medium] Solana: "You're catching on."
+
+[Expression: soft] [Camera: medium] Solana: *holds the door against the wind* "Send word when you're in."
+
+[Expression: neutral] [Camera: medium] You: "You'll be asleep."
+
+[Expression: soft] [Camera: close-up] Solana: "I won't."
+
+
+=== DATE 3 (3 HEARTS): THE LAST FERRY ===
+# Early spring, dusk. You've been away on the mainland for three weeks. She is on the seawall with the thermos and two cups.
+
+[Expression: neutral] [Camera: medium] Solana: "You're late."
+
+[Expression: neutral] [Camera: medium] You: "Blame the ferry."
+
+[Expression: neutral] [Camera: medium] Solana: "I did. Out loud."
+
+[Expression: neutral] [Camera: medium] You: "I saw your tie first. From the boat."
+
+[Expression: soft] [Camera: close-up] Solana: *her fingers find the knot* "...Good."
+
+[Expression: neutral] [Camera: medium] Solana: *pours. The tea is still hot.* "Sit."
+
+[Expression: neutral] [Camera: medium] You: "How long have you been out here?"
+
+[Expression: neutral] [Camera: medium] Solana: "Today? Since the 4:40."
+
+[Expression: surprised] [Camera: medium] You: "And the other days?"
+
+[Expression: annoyed] [Camera: medium] Solana: *looks very carefully at the sea* "There were several 4:40s."
+
+[Expression: neutral] [Camera: medium] Solana: "I spoke to the prioress on Monday. I'm not making the vows."
+
+[Expression: neutral] [Camera: medium] Solana: *sets her cup down without a sound* "She asked if I was sure. Then whether I'd still bake on Fridays."
+
+[Choice: D3-C1]
+A: "Are you sure?"
+B: "Did you do this for me?"
+C: "Are you all right?"
+
+[Branch: D3-C1-A]
+[Expression: neutral] [Camera: medium] Solana: "I was sure on Monday."
+[Expression: soft] [Camera: close-up] Solana: "I've been checking since. It's still there."
+
+[Branch: D3-C1-B]
+[Expression: neutral] [Camera: close-up] Solana: "No." *a pause* "You're why I stopped to look."
+[Expression: soft] [Camera: medium] Solana: "What I saw was mine."
+
+[Branch: D3-C1-C]
+[Expression: surprised] [Camera: close-up] Solana: "You're the first to ask that one."
+[Expression: soft] [Camera: medium] Solana: *a long breath* "Not entirely. I will be. Stay there."
+
+[Merge: D3-C1]
+[Expression: neutral] [Camera: medium] Solana: "I'm staying until Sister Paula learns the bell. She's bad at it. Noon happened twice yesterday."
+
+[Expression: neutral] [Camera: medium] Solana: "After that, there's a room over the bakery." *glances at you, then away* "Ten minutes from yours. Nine, if you're motivated."
+
+[Choice: D3-C2]
+A: *Offer her your hand.*
+B: "Nine minutes. I'll time it."
+C: "What do you want to happen now?"
+
+[Branch: D3-C2-A]
+[Expression: soft] [Camera: close-up] Solana: *looks at it, then laces her fingers through yours* "You're freezing."
+[Expression: smile] [Camera: medium] Solana: "I'll keep this one. You can manage your tea with the other."
+
+[Branch: D3-C2-B]
+[Expression: smile] [Camera: close-up] Solana: *the first smile she doesn't try to put away* "Don't run. You'll arrive looking desperate."
+[Expression: soft] [Camera: medium] Solana: *her hand settles over yours on the stone* "Walk quickly."
+
+[Branch: D3-C2-C]
+[Expression: blush] [Camera: close-up] Solana: *thinks about it honestly* "I want you to sit closer."
+[Expression: soft] [Camera: medium] Solana: *when you do, she rests her head on your shoulder* "Yes. That was it."
+
+[Merge: D3-C2]
+[Expression: neutral] [Camera: medium] Solana: *the bell rings. Neither of you moves.* "That's Paula. She's four minutes early."
+
+[Expression: neutral] [Camera: medium] You: "Aren't you going to fix it?"
+
+[Expression: soft] [Camera: close-up] Solana: *turns, and kisses you, unhurried* "Tomorrow."
+
+[Expression: smile] [Camera: close-up] Solana: "Four o'clock. Not around four."

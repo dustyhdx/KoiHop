@@ -23,5 +23,26 @@ MonoBehaviour:
   stiffness: 140
   dampingRatio: 0.7
   feedbackStrength: 0.1
+  sprintSpeedScale: 1.06
+  zeroStartAccelScale: 1.48
+  brakingFrictionScale: 1.42
+  highSpeedTurnControlScale: 1.45
+  baseJumpForceScale: 1.02
+  airControlScale: 1.48
+  airDriftCarryScale: 0.9
+  downhillSlideAccelScale: 0.82
+  slideFrictionScale: 1.6
+  flatCoastDragScale: 1.58
+  uphillBleedScale: 0.85
+  poleSlingshotSpeedScale: 1
+  poleSlingshotUpScale: 1.05
+  wallRunMomentumScale: 1.1
+  wallKickGainScale: 1.25
+  wallCooldownScale: 0.68
+  landingRecoveryScale: 1.32
+  slamBounceHeightScale: 0.25
+  slamBounceHorizScale: 0.85
+  inertiaWhipBurstScale: 0.55
+  inertiaWhipSpeedCeiling: 26.5
   accentColor: {r: 0.83137256, g: 1, b: 0, a: 1}
   secondaryColor: {r: 0.08627451, g: 0.16078432, b: 0.13333334, a: 1}

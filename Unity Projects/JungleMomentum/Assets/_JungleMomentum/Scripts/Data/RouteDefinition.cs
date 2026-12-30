@@ -53,13 +53,19 @@ namespace JungleMomentum.Data
         public string routeId = "cascading-temple-chutes";
         public string routeName = "Cascading Temple Chutes";
         public string characterId = "solana";
-        public int parTimeMs = 28000;
-        public int styleTarget = 1200;
-        public float voidKillY = -12f;
+        public int parTimeMs = 62000;
+        public int twoStarTimeMs = 88000;
+        public int styleTarget = 2600;
+        public StyleRank threeStarMinPeakStyleRank = StyleRank.S;
+        public bool threeStarRequiresZeroFalls = true;
+        public float voidKillY = -20f;
         public string startSectionName = "Section 1 · Sunlit Descent Steps";
         public RouteGateData startGate;
         public RouteCheckpointData[] checkpoints = Array.Empty<RouteCheckpointData>();
         public RouteGateData finishGate;
+
+        public int EffectiveTwoStarTimeMs =>
+            twoStarTimeMs > parTimeMs ? twoStarTimeMs : Mathf.RoundToInt(parTimeMs * 1.40f);
 
         public bool ContainsPoint(in RouteGateData gate, Vector3 p)
         {
