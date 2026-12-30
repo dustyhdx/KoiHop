@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using Unity.Cinemachine;
 using JungleMomentum.Data;
 using JungleMomentum.Physics;
@@ -18,7 +19,7 @@ namespace JungleMomentum.Player
         [SerializeField] private ArenaGeometryProvider arenaProvider;
         [SerializeField] private CharacterPhysicsProfile activeProfile;
         [SerializeField] private CharacterPhysicsProfile[] availableProfiles;
-        [SerializeField] private GreyboxProxyRig proxyRig;
+        [SerializeField] private CharacterVisualRigBase visualRig;
 
         [Header("Camera Rig")]
         [SerializeField] private Camera mainCamera;
@@ -30,7 +31,7 @@ namespace JungleMomentum.Player
         [Header("Input & Camera Settings")]
         [Range(0.3f, 6.0f)] [SerializeField] private float mouseSensitivity = 1.8f;
         [Range(90f, 115f)] [SerializeField] private float horizontalFov = 103f;
-        [SerializeField] private float thirdPersonDashFovScale = 0.45f;
+        [SerializeField] private float thirdPersonFovBoostScale = 0.55f;
         [SerializeField] private float firstPersonSwayScale = 0.055f;
 
         private PlayerPhysicsState _state;
@@ -45,12 +46,12 @@ namespace JungleMomentum.Player
 
         private bool _isFirstPerson;
         private bool _isPaused;
+        private bool _controlLocked;
         private int _profileIndex;
 
         // Edge-triggered inputs captured in Update() and consumed on the next 120 Hz FixedUpdate()
         private bool _pendingJumpPress;
         private bool _pendingCrouchPress;
-        private bool _pendingDashPress;
         private bool _pendingInteractPress;
 
         // Latest events for HUD & audio hooks
@@ -62,12 +63,16 @@ namespace JungleMomentum.Player
         public CharacterPhysicsProfile ActiveProfile => activeProfile;
         public bool IsFirstPerson => _isFirstPerson;
         public bool IsPaused => _isPaused;
+        public bool IsControlLocked => _controlLocked;
         public string LastTechniqueBanner => _techniqueBannerTimer > 0f ? _lastTechniqueBanner : string.Empty;
         public float TechniqueBannerAlpha => Mathf.Clamp01(_techniqueBannerTimer / 0.35f);
         public float HorizontalSpeed => KinetaPhysics.HorizontalSpeed(_state.Velocity);
 
         public event Action<CharacterPhysicsProfile> ProfileChanged;
         public event Action<string> TechniqueTriggered;
+        public event Action<PlayerPhysicsState, MovementEvents, DualMassEvents, float> PhysicsStepped;
+        public event Action RestartRequested;
+        public event Action HubRequested;
 
         private void Awake()
         {
@@ -92,7 +97,7 @@ namespace JungleMomentum.Player
             ArenaGeometryProvider provider,
             CharacterPhysicsProfile defaultProfile,
             CharacterPhysicsProfile[] profiles,
-            GreyboxProxyRig rig,
+            CharacterVisualRigBase rig,
             Camera cam,
             Transform camPivot,
             Transform fpAnchor,
@@ -102,7 +107,7 @@ namespace JungleMomentum.Player
             arenaProvider = provider;
             activeProfile = defaultProfile;
             availableProfiles = profiles;
-            proxyRig = rig;
+            visualRig = rig;
             mainCamera = cam;
             cameraPivot = camPivot;
             firstPersonAnchor = fpAnchor;
@@ -110,13 +115,10 @@ namespace JungleMomentum.Player
             firstPersonCamera = firstCam;
         }
 
-        public void ResetToSpawn()
+        public void TeleportAndReset(Vector3 spawnPos, float spawnYawRad)
         {
-            Vector3 spawnPos = arenaProvider != null ? arenaProvider.SpawnPosition : new Vector3(0f, 0f, -40f);
-            float spawnYaw = arenaProvider != null ? arenaProvider.SpawnYawRad : 0f;
-
-            _state = KinetaPhysics.CreateInitialPlayerState(spawnPos, spawnYaw);
-            _yawRad = spawnYaw;
+            _state = KinetaPhysics.CreateInitialPlayerState(spawnPos, spawnYawRad);
+            _yawRad = spawnYawRad;
             _pitchRad = 0f;
             _prevSimPos = spawnPos;
             _currSimPos = spawnPos;
@@ -126,13 +128,20 @@ namespace JungleMomentum.Player
             _cachedModifiers = activeProfile != null ? activeProfile.ComputeModifiers() : PhysicsModifiers.Default;
             _dualMass.Reset(Vector3.zero, true, in dmSettings);
 
-            if (proxyRig != null && activeProfile != null)
+            if (visualRig != null && activeProfile != null)
             {
-                proxyRig.ApplyProfile(activeProfile, _yawRad * Mathf.Rad2Deg);
-                proxyRig.SetFirstPersonHeadHidden(_isFirstPerson);
+                visualRig.ApplyProfile(activeProfile, _yawRad * Mathf.Rad2Deg);
+                visualRig.SetFirstPersonHeadHidden(_isFirstPerson);
             }
 
             ClearPendingInputs();
+        }
+
+        public void ResetToSpawn()
+        {
+            Vector3 spawnPos = arenaProvider != null ? arenaProvider.SpawnPosition : new Vector3(0f, 0f, -40f);
+            float spawnYaw = arenaProvider != null ? arenaProvider.SpawnYawRad : 0f;
+            TeleportAndReset(spawnPos, spawnYaw);
         }
 
         public void SelectProfile(CharacterPhysicsProfile profile)
@@ -145,10 +154,10 @@ namespace JungleMomentum.Player
             DualMassSettings dmSettings = BuildDualMassSettings();
             _dualMass.Reset(_state.Velocity, _state.Grounded, in dmSettings);
 
-            if (proxyRig != null)
+            if (visualRig != null)
             {
-                proxyRig.ApplyProfile(activeProfile, _yawRad * Mathf.Rad2Deg);
-                proxyRig.SetFirstPersonHeadHidden(_isFirstPerson);
+                visualRig.ApplyProfile(activeProfile, _yawRad * Mathf.Rad2Deg);
+                visualRig.SetFirstPersonHeadHidden(_isFirstPerson);
             }
 
             ProfileChanged?.Invoke(activeProfile);
@@ -169,9 +178,28 @@ namespace JungleMomentum.Player
 
         public void SetPaused(bool paused)
         {
+            if (_controlLocked) return;
             _isPaused = paused;
             Cursor.lockState = paused ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = paused;
+        }
+
+        public void SetControlLocked(bool locked, bool unlockCursor = true)
+        {
+            _controlLocked = locked;
+            if (locked)
+            {
+                _isPaused = false;
+                ClearPendingInputs();
+                Cursor.lockState = unlockCursor ? CursorLockMode.None : CursorLockMode.Locked;
+                Cursor.visible = unlockCursor;
+            }
+            else
+            {
+                _isPaused = false;
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
         }
 
         private void Update()
@@ -182,32 +210,55 @@ namespace JungleMomentum.Player
             if (_techniqueBannerTimer > 0f)
                 _techniqueBannerTimer = Mathf.Max(0f, _techniqueBannerTimer - Time.unscaledDeltaTime);
 
-            // Pause / cursor lock toggle
-            if (kb != null && kb.escapeKey.wasPressedThisFrame)
+            if (!_controlLocked)
             {
-                SetPaused(!_isPaused);
-            }
-            else if (_isPaused && mouse != null && mouse.leftButton.wasPressedThisFrame)
-            {
-                SetPaused(false);
+                // Pause / cursor lock toggle
+                if (kb != null && kb.escapeKey.wasPressedThisFrame)
+                {
+                    SetPaused(!_isPaused);
+                }
+                else if (_isPaused && mouse != null && mouse.leftButton.wasPressedThisFrame)
+                {
+                    SetPaused(false);
+                }
             }
 
-            // Always allow camera toggle, reset, and character swaps while unpaused
-            if (!_isPaused && kb != null)
+            // Always allow camera toggle, reset, and character swaps while unpaused & unlocked
+            if (!_controlLocked && !_isPaused && kb != null)
             {
                 if (kb.vKey.wasPressedThisFrame)
                     ToggleCameraMode();
 
                 if (kb.rKey.wasPressedThisFrame)
                 {
-                    ResetToSpawn();
+                    if (RestartRequested != null)
+                        RestartRequested.Invoke();
+                    else
+                        ResetToSpawn();
                     ShowTechnique("RESET");
                 }
 
                 if (kb.hKey.wasPressedThisFrame)
                 {
-                    ResetToSpawn();
-                    ShowTechnique("HUB SPAWN");
+                    if (HubRequested != null)
+                    {
+                        HubRequested.Invoke();
+                    }
+                    else
+                    {
+                        string currentScene = SceneManager.GetActiveScene().name;
+                        if (!string.Equals(currentScene, "JungleHub", StringComparison.OrdinalIgnoreCase) &&
+                            Application.CanStreamedLevelBeLoaded("JungleHub"))
+                        {
+                            GameplayAudioEvents.RaiseHubTransitionRequested(currentScene, "JungleHub");
+                            SceneManager.LoadScene("JungleHub");
+                        }
+                        else
+                        {
+                            ResetToSpawn();
+                            ShowTechnique("HUB SPAWN");
+                        }
+                    }
                 }
 
                 if (kb.digit1Key.wasPressedThisFrame) SelectProfileByIndex(0);
@@ -218,12 +269,11 @@ namespace JungleMomentum.Player
                 // Capture edge inputs in Update so no tap is missed between 120 Hz fixed steps
                 if (kb.spaceKey.wasPressedThisFrame) _pendingJumpPress = true;
                 if (kb.cKey.wasPressedThisFrame || kb.leftCtrlKey.wasPressedThisFrame) _pendingCrouchPress = true;
-                if (kb.leftShiftKey.wasPressedThisFrame) _pendingDashPress = true;
                 if (kb.eKey.wasPressedThisFrame) _pendingInteractPress = true;
             }
 
             // Raw mouse look applied immediately in Update with ZERO smoothing
-            if (!_isPaused && mouse != null)
+            if (!_controlLocked && !_isPaused && mouse != null)
             {
                 Vector2 delta = mouse.delta.ReadValue();
                 float degPerCount = mouseSensitivity * 0.022f;
@@ -241,13 +291,13 @@ namespace JungleMomentum.Player
             float alpha = Time.fixedDeltaTime > 1e-6f
                 ? Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime)
                 : 1f;
-            transform.position = Vector3.Lerp(_prevSimPos, _currSimPos, alpha);
+            transform.position = _controlLocked ? _currSimPos : Vector3.Lerp(_prevSimPos, _currSimPos, alpha);
 
             UpdateCameraRig();
 
-            if (proxyRig != null)
+            if (visualRig != null)
             {
-                proxyRig.UpdateRig(
+                visualRig.UpdateRig(
                     in _state,
                     _dualMass,
                     activeProfile,
@@ -259,7 +309,7 @@ namespace JungleMomentum.Player
 
         private void FixedUpdate()
         {
-            if (_isPaused)
+            if (_isPaused || _controlLocked)
             {
                 ClearPendingInputs();
                 return;
@@ -285,22 +335,46 @@ namespace JungleMomentum.Player
 
             _currSimPos = _state.Position;
 
+            // Fire silent, FMOD-ready C# gameplay transition events
+            if (moveEvents.Jumped)
+                GameplayAudioEvents.RaiseJumped(_state.Position, HorizontalSpeed);
+            if (moveEvents.Landed)
+                GameplayAudioEvents.RaiseLanded(_state.Position, moveEvents.ImpactSpeed);
+            if (moveEvents.SprintStarted)
+                GameplayAudioEvents.RaiseSprintStarted(_state.Position);
+            if (moveEvents.SprintStopped)
+                GameplayAudioEvents.RaiseSprintStopped(_state.Position);
+            if (moveEvents.WallRunStarted)
+                GameplayAudioEvents.RaiseWallRunStarted(_state.Position, _state.WallSide);
+            if (moveEvents.WallJumped)
+                GameplayAudioEvents.RaiseWallKicked(_state.Position, _state.WallSide);
+            if (moveEvents.PoleSlingshot)
+                GameplayAudioEvents.RaisePoleLaunched(_state.Position, _state.LastPoleId);
+            if (dmEvents.InertiaWhipTriggered)
+                GameplayAudioEvents.RaiseInertiaWhipped(_state.Position);
+            if (dmEvents.SlamBounceTriggered)
+                GameplayAudioEvents.RaiseSlamBounced(_state.Position, moveEvents.ImpactSpeed);
+
+            if (moveEvents.Landed && moveEvents.ImpactSpeed >= DualMassSystem.SlamImpactMinSpeed && visualRig != null)
+            {
+                visualRig.NotifySlamImpact(moveEvents.ImpactSpeed);
+                Color accent = activeProfile != null ? activeProfile.accentColor : Color.yellow;
+                visualRig.TriggerSlamShockwave(_state.Position, accent);
+            }
+
             if (dmEvents.SlamBounceTriggered)
             {
                 ShowTechnique("SLAM-BOUNCE!");
-                if (proxyRig != null)
+                if (visualRig != null)
                 {
                     Color accent = activeProfile != null ? activeProfile.accentColor : Color.yellow;
-                    proxyRig.TriggerSlamShockwave(_state.Position, accent);
+                    visualRig.TriggerSlamShockwave(_state.Position, accent);
                 }
             }
             else if (dmEvents.InertiaWhipTriggered)
             {
+                _state.FovPulse = Mathf.Max(_state.FovPulse, 6.5f);
                 ShowTechnique("INERTIA WHIP!");
-            }
-            else if (dmEvents.DashCancelTriggered)
-            {
-                ShowTechnique("DASH-CANCEL!");
             }
             else if (moveEvents.PoleSlingshot)
             {
@@ -310,6 +384,8 @@ namespace JungleMomentum.Player
             {
                 ShowTechnique("WALL-KICK!");
             }
+
+            PhysicsStepped?.Invoke(_state, moveEvents, dmEvents, dt);
         }
 
         private void LateUpdate()
@@ -325,6 +401,7 @@ namespace JungleMomentum.Player
             float right = 0f;
             bool jumpHeld = false;
             bool crouchHeld = false;
+            bool sprintHeld = false;
             bool leanLeft = false;
             bool leanRight = false;
 
@@ -336,6 +413,7 @@ namespace JungleMomentum.Player
                 if (kb.aKey.isPressed) right -= 1f;
                 jumpHeld = kb.spaceKey.isPressed;
                 crouchHeld = kb.cKey.isPressed || kb.leftCtrlKey.isPressed;
+                sprintHeld = kb.leftShiftKey.isPressed;
                 leanLeft = kb.qKey.isPressed;
                 leanRight = kb.eKey.isPressed;
             }
@@ -348,7 +426,7 @@ namespace JungleMomentum.Player
                 JumpJustPressed = _pendingJumpPress,
                 CrouchHeld = crouchHeld,
                 CrouchJustPressed = _pendingCrouchPress,
-                DashJustPressed = _pendingDashPress,
+                SprintHeld = sprintHeld,
                 LeanLeft = leanLeft,
                 LeanRight = leanRight,
                 InteractJustPressed = _pendingInteractPress
@@ -362,7 +440,6 @@ namespace JungleMomentum.Player
         {
             _pendingJumpPress = false;
             _pendingCrouchPress = false;
-            _pendingDashPress = false;
             _pendingInteractPress = false;
         }
 
@@ -374,8 +451,17 @@ namespace JungleMomentum.Player
             if (firstPersonCamera != null)
                 firstPersonCamera.Priority = firstPerson ? 20 : 10;
 
-            if (proxyRig != null)
-                proxyRig.SetFirstPersonHeadHidden(firstPerson);
+            if (mainCamera != null)
+            {
+                int fpHiddenBit = 1 << VrmCharacterRig.FirstPersonHiddenLayer;
+                if (firstPerson)
+                    mainCamera.cullingMask &= ~fpHiddenBit;
+                else
+                    mainCamera.cullingMask |= fpHiddenBit;
+            }
+
+            if (visualRig != null)
+                visualRig.SetFirstPersonHeadHidden(firstPerson);
         }
 
         private void UpdateCameraRig()
@@ -385,20 +471,35 @@ namespace JungleMomentum.Player
 
             if (cameraPivot != null)
             {
-                cameraPivot.position = transform.position + new Vector3(0f, _state.EyeHeight, 0f) + leanWorldOffset;
+                // Keep 3rd-person camera pivot cleanly elevated during crouch/slide and upward pitch so the boom never clips into the floor
+                float basePivotY = Mathf.Max(_state.EyeHeight, _state.IsCrouching || _state.IsSliding ? 1.18f : _state.EyeHeight);
+                float estCamDrop = Mathf.Max(0f, Mathf.Sin(_pitchRad) * 3.6f);
+                float minFloorClearance = 0.45f;
+                float requiredPivotY = estCamDrop + minFloorClearance;
+                float finalPivotY = _state.Grounded ? Mathf.Max(basePivotY, requiredPivotY) : basePivotY;
+
+                cameraPivot.position = transform.position + new Vector3(0f, finalPivotY, 0f) + leanWorldOffset;
                 cameraPivot.rotation = Quaternion.Euler(-_pitchRad * Mathf.Rad2Deg, _yawRad * Mathf.Rad2Deg, 0f);
             }
 
             if (firstPersonAnchor != null)
             {
-                Vector3 swayWorld = _dualMass.UpperBody.Offset * firstPersonSwayScale;
-                firstPersonAnchor.position = transform.position + new Vector3(0f, _state.EyeHeight, 0f) + leanWorldOffset + swayWorld;
+                Vector3 fwdHoriz = KinetaPhysics.ForwardFromYaw(_yawRad);
+                Vector3 rawSway = _dualMass.UpperBody.Offset * firstPersonSwayScale;
+                // Keep 1st-person inertia sway strictly lateral/vertical and clamped, with forward neck clearance so Dual-Mass bounce never clips head/neck
+                float latSway = Mathf.Clamp(Vector3.Dot(rawSway, right), -0.035f, 0.035f);
+                float vertSway = Mathf.Clamp(rawSway.y, -0.035f, 0.035f);
+                Vector3 clampedSway = right * latSway + Vector3.up * vertSway;
+                Vector3 forwardClearance = fwdHoriz * 0.20f;
+
+                firstPersonAnchor.position = transform.position + new Vector3(0f, _state.EyeHeight, 0f) + leanWorldOffset + forwardClearance + clampedSway;
                 firstPersonAnchor.rotation = Quaternion.Euler(-_pitchRad * Mathf.Rad2Deg, _yawRad * Mathf.Rad2Deg, 0f);
             }
 
             float aspect = mainCamera != null && mainCamera.aspect > 0.1f ? mainCamera.aspect : (16f / 9f);
-            float fovPulse = _isFirstPerson ? _state.DashFovPulse : _state.DashFovPulse * thirdPersonDashFovScale;
-            float targetHFov = Mathf.Clamp(horizontalFov + fovPulse, 90f, 130f);
+            float rawFovBoost = _state.SprintBlend * KinetaPhysics.SprintFovBoostMax + _state.FovPulse;
+            float fovBoost = _isFirstPerson ? rawFovBoost : rawFovBoost * thirdPersonFovBoostScale;
+            float targetHFov = Mathf.Clamp(horizontalFov + fovBoost, 90f, 126f);
             float targetVFov = Camera.HorizontalToVerticalFieldOfView(targetHFov, aspect);
 
             if (thirdPersonCamera != null)

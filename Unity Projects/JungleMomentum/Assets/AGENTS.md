@@ -13,7 +13,8 @@ Build **JUNGLE MOMENTUM** in **Unity 6 (URP)** using C#, Input System, Cinemachi
 - **Direct CLI Workflow (Unity):** Use `unity command`, `unity eval`, and `unity status` via `com.unity.pipeline` rather than a Unity MCP. Always check Unity Console logs for zero compile/runtime errors after edits.
 - **VRoid Character MCP (`vroid`):** Use the connected `vroid` stdio MCP server (running against isolated lab `C:\VRoid-Character-Lab` with `--profile compact`) to author, preview, save, and export all four playable VRM 1.0 characters starting in Phase 2.
 - **UI Framework:** Use **uGUI + TextMeshPro** for all HUD, Pause/Mass Lab, Romance Board, and Visual Novel UI (skewed `RectTransform` panels, thick black borders, halftone shaders/materials).
-- **Code Quality:** Keep all scripts under `Assets/_JungleMomentum/Scripts/` in clean namespaces (`JungleMomentum.Physics`, `JungleMomentum.Player`, `JungleMomentum.Data`, `JungleMomentum.UI`, `JungleMomentum.Audio`). Complete files only—no TODOs or stubs.
+- **Code Quality:** Keep all scripts under `Assets/_JungleMomentum/Scripts/` in clean namespaces (`JungleMomentum.Physics`, `JungleMomentum.Player`, `JungleMomentum.Data`, `JungleMomentum.UI`). Complete files only—no TODOs or stubs.
+- **Audio Policy (Silent / FMOD-Ready):** Keep the project completely silent for now—the user will author and wire up all audio via **FMOD** later. **Never** add Unity `AudioSource` components, audio clips, audio mixers, or placeholder audio managers. Instead, expose clean C# events/callbacks on all gameplay transitions (`Jump`, `Land`, `SprintStart`, `SprintStop`, `Wall-Run`, `Wall-Kick`, `Pole Launch`, `Slam-Bounce`, `Inertia Whip`, `Checkpoint`, `Finish`, `Date choices`, and `Hub transitions`) so FMOD events can be bound cleanly later.
 
 ---
 
@@ -24,25 +25,25 @@ After each phase: compile cleanly in Unity with zero console errors, run the pha
 2. **Phase 2 — Solana (VRM 1.0 Kuudere Nun), Route & Scoring:** Install UniVRM 1.0 packages, author **Solana** via `vroid` MCP and export VRM 1.0 into Unity, bind her `Vrm10Instance` to `JunglePlayerController` + `DualMassSystem`, build *Cascading Temple Chutes* (3 sections, 3 checkpoints, Finish Gate—tuned for her bottom-based Slide & Bounce physics), millisecond timer, personal best, split deltas, Chemistry Rank (`C/B/A/S`), and `[CliCommand("verify-routes")]` reach/gap verifier.
 3. **Phase 3 — Date Scene, Hub & Romance Board:** Solana's 1 s slow-mo `DATE CLEAR!` camera blend, Visual Novel overlay using her VRM 1.0 expressions (4 rank openers, 3 choices, 3 endings, 4 expressions written in her stoic kuudere voice), walkable Jungle Hub, Romance Board, and JSON `PlayerPrefs`/file persistence.
 4. **Phase 4 — Remaining 3 Characters (VRM 1.0) & Routes:** Author **Kora** (bakadere half-cow, top-based Drift Sprinter, *Emerald Canopy Run*), **Vexa** (tsundere adventurer, balanced Juggernaut, *Sunken Monolith Abyss*), and **Lumi** (bokuko college tomboy, minimal-physics Acrobat, *Spire Vine Ascent*) via `vroid` MCP → VRM 1.0 → UniVRM import/bind, plus their 3 routes and bespoke Visual Novel date scenes, all passing `verify-routes`.
-5. **Phase 5 — ZZZ Polish & Audio:** URP 3-band cel-shading Shader Graph / MToon10 tuning with `_SpringLoad` Fresnel rim, `RenderObjects` ink-outline feature, dynamic hub/route music crossfade + low-pass dialogue filter, and tactile SFX.
+5. **Phase 5 — ZZZ Visual Fidelity Pass (`Poiyomi Toon URP`):** Migrate all 4 VRM 1.0 characters' materials from MToon10 to **Poiyomi Toon URP** (preserving original albedo textures, `Vrm10Instance` expressions, and SpringBones) with 2-step cel shadow ramps, inverse-hull ink outlines, stylized hair matcaps/specular highlights, and dual Fresnel rim lighting driven by `_SpringLoad` and speed; add ZZZ action VFX & game feel (anime speed-line overlays `> 18 m/s`, stylized sprint/whip trails, cel-shaded dust/leaf bursts, Slam-Bounce ground-impact rings with subtle 1–2 frame hit-stop/flash); and polish URP lighting/environment (global URP Volume with punchy anime color grading, selective bloom on emissive gates/poles/UI, subtle radial blur/chromatic aberration pulses on Inertia Whip and Slam-Bounce, crisp directional shadows, and stylized anime jungle-temple surfaces with high-contrast urban-pop signage). Keep completely silent with clean FMOD-ready C# gameplay events.
 
 ---
 
 ## 3. Physics, Input & Camera Spec
 - **Timestep:** Fixed 120 Hz (`Time.fixedDeltaTime = 1f / 120f`). Visual transform interpolates position only; mouse look applies immediately in `Update` with zero smoothing.
-- **Defaults:** Sensitivity `1.8` (yaw per mouse count = `sensitivity * 0.022°`), horizontal FOV `103` (range `90–115`), SFX volume `0.7`, music volume `0.42`.
+- **Defaults:** Sensitivity `1.8` (yaw per mouse count = `sensitivity * 0.022°`), horizontal FOV `103` (range `90–115`). Keep audio silent (no Unity audio settings or `AudioSource` components; FMOD will be wired later).
 - **Controls (Unity Input System):**
   - `WASD` / `Space`: Move / Jump
-  - `Shift`: Dash
+  - `Shift`: Hold-to-Sprint (`~1.4x` base run speed with snappier stride cadence, forward lean, and subtle FOV boost)
   - `C`: Crouch & Slide
   - `Q` / `E`: Crouch-lean (`E` or airborne `Space` triggers Speed Pole)
   - `V` / `R` / `H` / `Esc`: Camera toggle / Restart route / Return to Hub / Pause
-- **Camera:** **Default to third-person on launch** (behind-the-shoulder Cinemachine chase cam with `CinemachineDeoccluder` instant pull-in / smooth ease-out, subtle `dashFovPulse`, wall-run `cameraRollDeg`, and `leanOffset`). `V` toggles to first-person (hides character head, adds subtle inertia sway).
+- **Camera:** **Default to third-person on launch** (behind-the-shoulder Cinemachine chase cam with `CinemachineDeoccluder` instant pull-in / smooth ease-out, subtle sprint/whip `fovPulse`, wall-run `cameraRollDeg`, and `leanOffset`). `V` toggles to first-person (hides character head, adds subtle inertia sway).
 
 ---
 
 ## 4. Cast, Character Profiles & Dual-Mass Physics
-Port `Reference/physics.ts` faithfully into `KinetaPhysics.cs` with an optional `PhysicsModifiers` struct (all multipliers defaulting to `1f`). Preserve exact original behavior—including uncapped dash (`max(18, speed * 1.15)`) and pole launch clamping to `22 m/s`.
+Port `Reference/physics.ts` faithfully into `KinetaPhysics.cs` with an optional `PhysicsModifiers` struct (all multipliers defaulting to `1f`), replacing burst Dash with **Hold-to-Sprint** (`Shift` accelerates smoothly to `1.4x` base speed = `10.5 m/s` and eases back on release) while preserving Quake air-strafing, downhill slide accel (`34 m/s`), wall-runs/kicks, and pole launch clamping to `22 m/s`.
 
 ### Character Profiles (`CharacterPhysicsProfile` ScriptableObject)
 | Character | Dere / Concept | Physics Distribution | Torso / Glute Mass | Stiffness / Damping | Feedback | Accent | Playstyle & Route |
@@ -79,7 +80,7 @@ With `u = upperTorsoMass - 1`, `l = glutealMass - 1`, and `T = 1 + 0.25f * u + 0
 - Character model yaw turn rate: `14f / T` rad/s (**never slow or smooth mouse look**).
 
 ### 4-Substep Spring-Damper Force Feedback (`DualMassSystem.cs`)
-Two point masses (`m = 0.3f * massValue`) against body mass `1`. Run 4 mini-substeps (`subDt = dt / 4f`) after every physics step so high stiffness + low mass + Dash-cancel stays stable:
+Two point masses (`m = 0.3f * massValue`) against body mass `1`. Run 4 mini-substeps (`subDt = dt / 4f`) after every physics step so high stiffness + low mass stays stable:
 
 ~~~csharp
 dv = state.Velocity - prevVelocity;
@@ -115,9 +116,9 @@ prevVelocity = state.Velocity;
 ~~~
 
 - Reset offsets, spring velocities, and `borrowed` on restart, respawn, and character swap; zero `borrowed.y` on touchdown.
-- **Dash-Cancel:** Jump, wall-kick, or slide within `200 ms` of a dash uses `3x` stiffness and damping ratio `1.0` for `150 ms`.
-- **Inertia Whip:** Arms when upper spring lateral offset (relative to camera yaw) `> 0.25` in the air; fires within `250 ms` when swinging back with matching strafe input. Reward: horizontal speed `*= (1 + 0.05f * upperTorsoMass)`, `0.8 s` cooldown.
-- **Slam-Bounce:** After landing with `impactSpeed >= 11 m/s`, jumping within `160 ms` (buffered counts) triggers launch. With `s = Mathf.Clamp01((glutealMass - 0.5f) / 1.5f)`: `vel.y = 8.6f * (1 + 0.6f * s)`, horizontal speed `*= (1 + 0.2f * s)` + shockwave ring VFX & chime.
+- **Stop-Adaptive Damping:** When move input is zero or grounded speed drops below `~1.6 m/s`, smoothly ramp `LowerBody` damping up toward near-critical damping so hips settle cleanly within `~0.25–0.35 s` without lingering left-right wobble, while preserving full springy swing at run/sprint speeds.
+- **Inertia Whip:** Arms when upper spring lateral offset `> 0.25` in the air (top-heavy profiles) or lower spring lateral offset `> 0.22` during fast grounded/air carves (bottom-heavy profiles); fires within `280 ms` when reversing strafe into the spring overshoot (`0.8 s` cooldown).
+- **Slam-Bounce:** After landing with `impactSpeed >= 11 m/s`, jumping within `160 ms` (buffered counts) triggers launch. With `s = Mathf.Clamp01((glutealMass - 0.5f) / 1.5f)`: `vel.y = 8.6f * (1 + 0.6f * s)`, horizontal speed `*= (1 + 0.2f * s)` + shockwave ring VFX (and FMOD-ready C# event callback).
 
 ---
 
@@ -126,7 +127,7 @@ prevVelocity = state.Velocity;
   Install via UPM (`Packages/manifest.json` or Package Manager → *Add package from git URL*):
   - `com.vrmc.gltf`: `https://github.com/vrm-c/UniVRM.git?path=/Packages/UniGLTF#v0.131.5`
   - `com.vrmc.vrm`: `https://github.com/vrm-c/UniVRM.git?path=/Packages/VRM10#v0.131.5`
-  - **VRM 1.0 Only:** Never export or import VRM 0.x (VRM 0.x MToon is unsupported in URP and falls back to flat `UniGLTF/UniUnlit`). Verify imported character materials use `VRM10/Universal Render Pipeline/MToon10`.
+  - **VRM 1.0 Only:** Never export or import VRM 0.x (VRM 0.x MToon is unsupported in URP and falls back to flat `UniGLTF/UniUnlit`). Verify imported character materials use `VRM10/Universal Render Pipeline/MToon10` during Phases 2–4; in Phase 5, migrate all 4 characters' materials to **Poiyomi Toon URP** while preserving original albedo textures, `Vrm10Instance` expressions, and SpringBones.
 - **VRoid MCP Authoring Workflow (`vroid` server):**
   1. Call `list_face_params` and pass its `model_token` as `expected_model` on edits (refresh the token whenever switching models).
   2. Capture multi-angle baselines and verification views with `capture_review` before and after slider, hair, texture, and outfit changes.
@@ -141,10 +142,25 @@ prevVelocity = state.Velocity;
 
 ---
 
-## 6. ZZZ Art Direction & Visuals (URP)
-- **Toon Shading + `_SpringLoad` Rim:** Use `VRM10/Universal Render Pipeline/MToon10` (for VRM 1.0 characters) and a custom URP 3-band `Point`-filtered cel-shading Shader Graph (for environment/props), with cool hemisphere / warm sun contrast and a Fresnel rim driven per-frame by `_SpringLoad` (or MToon10 parametric rim intensity/color scaled by spring load).
-- **Ink Outlines:** URP `ScriptableRendererFeature` (`RenderObjects` pass using a front-face-culled normal-extrusion material) on an `Outline` layer (or MToon10 URP outlines harmonized with environment outlines).
+## 6. ZZZ Art Direction, Visual Fidelity & FMOD Event Hooks (URP)
+- **Character Shading (`Poiyomi Toon URP` — Phase 5):** Migrate all 4 VRM 1.0 characters' materials from `VRM10/Universal Render Pipeline/MToon10` to **Poiyomi Toon URP**, preserving original albedo textures, `Vrm10Instance` expressions, and SpringBones. Configure:
+  - Crisp 2-step cel shadow ramps
+  - Inverse-hull ink outlines
+  - Stylized hair matcaps / specular highlights
+  - Dual Fresnel rim lighting driven per-frame by Dual-Mass `_SpringLoad` and horizontal speed
+- **ZZZ Action VFX & Game Feel (Phase 5):**
+  - Anime speed-line screen overlays above `18 m/s`
+  - Stylized sprint & Inertia Whip trails
+  - Cel-shaded dust and leaf bursts
+  - Slam-Bounce ground-impact shockwave rings with a subtle 1–2 frame hit-stop and impact flash
+- **URP Lighting & Environment Polish (Phase 5):**
+  - Global URP Volume: punchy anime color grading, selective bloom on emissive gates/poles/UI, and subtle radial blur / chromatic aberration pulses on Inertia Whip and Slam-Bounce
+  - Crisp directional sunlight shadows with cool hemisphere / warm sun contrast
+  - Stylized anime jungle-temple surfaces with high-contrast urban-pop signage (and optional URP `RenderObjects` ink-outline pass for hero environment props)
 - **Silhouettes & Motion:** Drive visible torso/hip follow-through and volume-preserving squash-and-stretch (`y *= (1 + s)`, `x,z *= 1 / sqrt(1 + s)`, with `s = Clamp(verticalOffset * 0.25f, -0.35f, 0.35f)`) directly from spring offsets. Mass Lab sliders (`torso/glute 0.5–2.2`, `stiffness 40–200`, `damping 0.2–1.0`, `feedback 0–0.4`, plus visual-only secondary motion) update silhouettes live.
+- **Silent / FMOD-Ready Gameplay Events:** Never add Unity `AudioSource` components, audio clips, or placeholder audio managers. Expose clean C# events/callbacks on gameplay transitions so FMOD can bind directly:
+  - Movement & Dual-Mass: `Jump`, `Land`, `SprintStart`, `SprintStop`, `Wall-Run`, `Wall-Kick`, `Pole Launch`, `Slam-Bounce`, `Inertia Whip`
+  - Route & Date Flow: `Checkpoint`, `Finish`, `Date choices`, `Hub transitions`
 
 ---
 

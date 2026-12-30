@@ -11,7 +11,7 @@ namespace JungleMomentum.Player
     /// volume-preserving squash-and-stretch, slide/wall-run posture, 1st-person head hiding,
     /// and Slam-Bounce shockwave rings.
     /// </summary>
-    public class GreyboxProxyRig : MonoBehaviour
+    public class GreyboxProxyRig : CharacterVisualRigBase
     {
         [Header("Rig Pivots")]
         [SerializeField] private Transform yawRoot;
@@ -91,7 +91,7 @@ namespace JungleMomentum.Player
             shockwaveRenderer = shockRingRend;
         }
 
-        public void ApplyProfile(CharacterPhysicsProfile profile, float initialYawDeg)
+        public override void ApplyProfile(CharacterPhysicsProfile profile, float initialYawDeg)
         {
             _profile = profile;
             _modelYawDeg = initialYawDeg;
@@ -118,7 +118,7 @@ namespace JungleMomentum.Player
             ApplyAccentTint(profile.accentColor, 0f);
         }
 
-        public void SetFirstPersonHeadHidden(bool hidden)
+        public override void SetFirstPersonHeadHidden(bool hidden)
         {
             if (headRenderers == null) return;
             ShadowCastingMode mode = hidden ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
@@ -129,7 +129,7 @@ namespace JungleMomentum.Player
             }
         }
 
-        public void TriggerSlamShockwave(Vector3 worldPos, Color accentColor)
+        public override void TriggerSlamShockwave(Vector3 worldPos, Color accentColor)
         {
             if (shockwaveRing == null) return;
             shockwaveRing.gameObject.SetActive(true);
@@ -139,7 +139,7 @@ namespace JungleMomentum.Player
             UpdateShockwaveVisual(accentColor, 0f);
         }
 
-        public void UpdateRig(
+        public override void UpdateRig(
             in PlayerPhysicsState state,
             DualMassSystem dualMass,
             CharacterPhysicsProfile profile,
@@ -169,12 +169,11 @@ namespace JungleMomentum.Player
             if (yawRoot != null)
             {
                 float wallLeanRoll = state.IsWallRunning ? state.WallSide * 18f : 0f;
-                float slidePitch = state.IsSliding ? -28f : 0f;
                 float crouchLeanRoll = -state.LeanDir * 14f;
-                yawRoot.localRotation = Quaternion.Euler(slidePitch, _modelYawDeg, wallLeanRoll + crouchLeanRoll);
+                yawRoot.localRotation = Quaternion.Euler(0f, _modelYawDeg, wallLeanRoll + crouchLeanRoll);
             }
 
-            // 2. Volume-preserving squash-and-stretch driven by vertical spring offset
+            // 2. Volume-preserving squash-and-stretch driven by vertical spring offset (feet clamped >= ground plane)
             float crouchTarget = (state.IsCrouching || state.IsSliding) ? 1f : 0f;
             _crouchBlend = Mathf.Lerp(_crouchBlend, crouchTarget, 1f - Mathf.Exp(-18f * dt));
 
@@ -182,11 +181,15 @@ namespace JungleMomentum.Player
             float s = Mathf.Clamp(verticalSpring * 0.25f, -0.35f, 0.35f);
             float scaleY = 1f + s;
             float scaleXZ = 1f / Mathf.Sqrt(Mathf.Max(0.25f, scaleY));
-            float crouchY = Mathf.Lerp(1f, 0.62f, _crouchBlend);
+            float crouchY = Mathf.Lerp(1f, 0.68f, _crouchBlend);
 
             if (squashStretchPivot != null)
             {
                 squashStretchPivot.localScale = new Vector3(scaleXZ, scaleY * crouchY, scaleXZ);
+                // Keep feet cleanly above ground plane during slide tuck and Slam-Bounce compression
+                float slideLift = state.IsSliding ? 0.08f : 0f;
+                float compressionLift = Mathf.Max(0f, -s) * 0.14f;
+                squashStretchPivot.localPosition = new Vector3(0f, Mathf.Max(0f, slideLift + compressionLift), 0f);
             }
 
             // 3. Transform world-space spring offsets into rig-local space for visible torso & hip follow-through
@@ -204,14 +207,16 @@ namespace JungleMomentum.Player
                 lowerAmp *= 0.45f;
             }
 
+            float slideBodyPitch = state.IsSliding ? -22f : 0f;
             if (pelvisPivot != null)
             {
+                float pelvisY = Mathf.Max(0.84f, 0.88f + lowerLocal.y * lowerAmp * 0.65f);
                 pelvisPivot.localPosition = new Vector3(
                     lowerLocal.x * lowerAmp,
-                    0.88f + lowerLocal.y * lowerAmp * 0.65f,
+                    pelvisY,
                     lowerLocal.z * lowerAmp);
                 pelvisPivot.localRotation = Quaternion.Euler(
-                    lowerLocal.z * 26f * (profile != null ? profile.glutealMass * 0.55f : 0.6f),
+                    slideBodyPitch * 0.45f + lowerLocal.z * 26f * (profile != null ? profile.glutealMass * 0.55f : 0.6f),
                     0f,
                     -lowerLocal.x * 28f * (profile != null ? profile.glutealMass * 0.55f : 0.6f));
             }
@@ -220,10 +225,10 @@ namespace JungleMomentum.Player
             {
                 torsoPivot.localPosition = new Vector3(
                     upperLocal.x * upperAmp,
-                    0.34f + upperLocal.y * upperAmp * 0.6f,
+                    0.34f + Mathf.Max(-0.08f, upperLocal.y * upperAmp * 0.6f),
                     upperLocal.z * upperAmp);
                 torsoPivot.localRotation = Quaternion.Euler(
-                    upperLocal.z * 32f * (profile != null ? profile.upperTorsoMass * 0.55f : 0.6f),
+                    slideBodyPitch * 0.55f + upperLocal.z * 32f * (profile != null ? profile.upperTorsoMass * 0.55f : 0.6f),
                     0f,
                     -upperLocal.x * 34f * (profile != null ? profile.upperTorsoMass * 0.55f : 0.6f));
             }

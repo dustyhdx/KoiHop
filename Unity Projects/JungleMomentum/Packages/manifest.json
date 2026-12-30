@@ -10,6 +10,8 @@
     "com.unity.probuilder": "6.1.4",
     "com.unity.render-pipelines.universal": "17.7.0",
     "com.unity.ugui": "2.7.0",
+    "com.vrmc.gltf": "file:../LocalPackages/UniVRM-0.131.5/Packages/UniGLTF",
+    "com.vrmc.vrm": "file:../LocalPackages/UniVRM-0.131.5/Packages/VRM10",
     "com.unity.modules.accessibility": "1.0.0",
     "com.unity.modules.adaptiveperformance": "1.0.0",
     "com.unity.modules.ai": "1.0.0",

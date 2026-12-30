@@ -15,10 +15,10 @@ namespace JungleMomentum.Physics
     public enum MovementStateKind
     {
         Ground,
+        Sprint,
         Air,
         Slide,
         WallRun,
-        Dash,
         Slingshot
     }
 
@@ -125,7 +125,7 @@ namespace JungleMomentum.Physics
         public bool JumpJustPressed;
         public bool CrouchHeld;
         public bool CrouchJustPressed;
-        public bool DashJustPressed;
+        public bool SprintHeld;
         public bool LeanLeft;
         public bool LeanRight;
         public bool InteractJustPressed;
@@ -135,7 +135,8 @@ namespace JungleMomentum.Physics
     {
         public bool Jumped;
         public bool Landed;
-        public bool Dashed;
+        public bool SprintStarted;
+        public bool SprintStopped;
         public bool SlideStarted;
         public bool WallRunStarted;
         public bool WallJumped;
@@ -167,15 +168,13 @@ namespace JungleMomentum.Physics
         public float EyeHeight;
         public bool IsSliding;
         public bool IsCrouching;
+        public bool IsSprinting;
+        public float SprintBlend;
         public int LeanDir;      // -1, 0, +1
         public float LeanOffset;
         public float CameraRollDeg;
-        public float DashCooldown;
-        public float DashBufferTimer;
-        public float DashAirFloatTimer;
-        public float WallDashStickTimer;
         public float SlideBoostCooldown;
-        public float DashFovPulse;
+        public float FovPulse;
         public bool IsWallRunning;
         public Vector3 WallNormal;
         public int WallSide;     // -1 wall on left, +1 wall on right
@@ -189,9 +188,10 @@ namespace JungleMomentum.Physics
         public MovementStateKind GetMovementStateKind()
         {
             if (SlingshotTimer > 0.05f) return MovementStateKind.Slingshot;
-            if (DashFovPulse > 9f) return MovementStateKind.Dash;
             if (IsWallRunning) return MovementStateKind.WallRun;
             if (IsSliding) return MovementStateKind.Slide;
+            if (Grounded && IsSprinting && KinetaPhysics.HorizontalSpeed(Velocity) > KinetaPhysics.BaseWalkSpeed * 1.05f)
+                return MovementStateKind.Sprint;
             return Grounded ? MovementStateKind.Ground : MovementStateKind.Air;
         }
     }
@@ -219,13 +219,11 @@ namespace JungleMomentum.Physics
         public const float CoyoteTime = 0.11f;
         public const float JumpBufferTime = 0.12f;
 
-        // Dash / Boost
-        public const float DashSpeed = 18.0f;
-        public const float DashCooldown = 0.5f;
-        public const float DashBufferTime = 0.16f;
-        public const float DashAirFloatTime = 0.14f;
-        public const float DashWallStickTime = 0.22f;
-        public const float DashFovPulseMax = 15.0f;
+        // Hold-to-Sprint (Left Shift)
+        public const float SprintSpeedMultiplier = 1.4f; // 10.5 m/s top sprint speed
+        public const float SprintAccelMultiplier = 1.25f;
+        public const float SprintFovBoostMax = 6.5f;
+        public const float FovPulseMax = 12.0f;
 
         // Sliding & Crouch-Leaning
         public const float StandHeight = 1.8f;
@@ -279,15 +277,13 @@ namespace JungleMomentum.Physics
                 EyeHeight = StandEyeOffset,
                 IsSliding = false,
                 IsCrouching = false,
+                IsSprinting = false,
+                SprintBlend = 0f,
                 LeanDir = 0,
                 LeanOffset = 0f,
                 CameraRollDeg = 0f,
-                DashCooldown = 0f,
-                DashBufferTimer = 0f,
-                DashAirFloatTimer = 0f,
-                WallDashStickTimer = 0f,
                 SlideBoostCooldown = 0f,
-                DashFovPulse = 0f,
+                FovPulse = 0f,
                 IsWallRunning = false,
                 WallNormal = Vector3.zero,
                 WallSide = 0,
@@ -637,20 +633,12 @@ namespace JungleMomentum.Physics
             MovementEvents events = default;
 
             // Cooldowns & timers
-            state.DashCooldown = Mathf.Max(0f, state.DashCooldown - dt);
-            state.DashAirFloatTimer = Mathf.Max(0f, state.DashAirFloatTimer - dt);
-            state.WallDashStickTimer = Mathf.Max(0f, state.WallDashStickTimer - dt);
             state.SlideBoostCooldown = Mathf.Max(0f, state.SlideBoostCooldown - dt);
             state.WallCooldown = Mathf.Max(0f, state.WallCooldown - dt);
             state.PoleCooldown = Mathf.Max(0f, state.PoleCooldown - dt);
             state.SlingshotTimer = Mathf.Max(0f, state.SlingshotTimer - dt);
-            state.DashFovPulse *= Mathf.Exp(-7.5f * dt);
-            if (state.DashFovPulse < 0.05f) state.DashFovPulse = 0f;
-
-            if (input.DashJustPressed)
-                state.DashBufferTimer = DashBufferTime;
-            else
-                state.DashBufferTimer = Mathf.Max(0f, state.DashBufferTimer - dt);
+            state.FovPulse *= Mathf.Exp(-7.5f * dt);
+            if (state.FovPulse < 0.05f) state.FovPulse = 0f;
 
             if (input.JumpJustPressed)
                 state.JumpBufferTimer = JumpBufferTime;
@@ -703,90 +691,11 @@ namespace JungleMomentum.Physics
                 state.PoleCooldown = PoleCooldownDuration;
                 state.LastPoleId = nearPole.Id;
                 state.SlingshotTimer = 0.45f;
-                state.DashFovPulse = Mathf.Max(state.DashFovPulse, DashFovPulseMax * 1.15f);
+                state.FovPulse = Mathf.Max(state.FovPulse, FovPulseMax);
                 events.PoleSlingshot = true;
             }
 
-            // 2. Dash / Boost (buffered 160ms, uncapped max(18, speed * 1.15), wall-tangent-aware)
-            if (state.DashBufferTimer > 0f && state.DashCooldown <= 0f)
-            {
-                float dirX = wishMag > 0f ? wishX : Mathf.Sin(state.Yaw);
-                float dirZ = wishMag > 0f ? wishZ : Mathf.Cos(state.Yaw);
-                float burstSpeed = Mathf.Max(DashSpeed, prevSpeed * 1.15f);
-
-                bool hasActiveWall = false;
-                Vector3 activeWallNormal = Vector3.zero;
-                if (state.IsWallRunning)
-                {
-                    hasActiveWall = true;
-                    activeWallNormal = state.WallNormal;
-                }
-                else if (!state.Grounded && state.WallCooldown <= 0f)
-                {
-                    if (DetectWallRunSurface(state.Position, state.Yaw, state.CapsuleHeight, arena, false, Vector3.zero, 0, out _, out Vector3 wn))
-                    {
-                        hasActiveWall = true;
-                        activeWallNormal = wn;
-                    }
-                }
-
-                bool wallDashed = false;
-                if (hasActiveWall && (activeWallNormal.x != 0f || activeWallNormal.z != 0f))
-                {
-                    float dirDotN = dirX * activeWallNormal.x + dirZ * activeWallNormal.z;
-                    float wishDotN = wishMag > 0f ? wishX * activeWallNormal.x + wishZ * activeWallNormal.z : 0f;
-                    bool intentionallyDetaching = dirDotN > 0.78f && wishDotN > 0.55f;
-
-                    if (!intentionallyDetaching)
-                    {
-                        float tanX = dirX - activeWallNormal.x * dirDotN;
-                        float tanZ = dirZ - activeWallNormal.z * dirDotN;
-                        float tanLen = Mathf.Sqrt(tanX * tanX + tanZ * tanZ);
-                        if (tanLen < 0.2f)
-                        {
-                            float velDotN = state.Velocity.x * activeWallNormal.x + state.Velocity.z * activeWallNormal.z;
-                            tanX = state.Velocity.x - activeWallNormal.x * velDotN;
-                            tanZ = state.Velocity.z - activeWallNormal.z * velDotN;
-                            tanLen = Mathf.Sqrt(tanX * tanX + tanZ * tanZ);
-                        }
-                        if (tanLen < 0.05f)
-                        {
-                            float fwdX = Mathf.Sin(state.Yaw);
-                            float fwdZ = Mathf.Cos(state.Yaw);
-                            float fDot = fwdX * activeWallNormal.x + fwdZ * activeWallNormal.z;
-                            tanX = fwdX - activeWallNormal.x * fDot;
-                            tanZ = fwdZ - activeWallNormal.z * fDot;
-                            tanLen = Mathf.Sqrt(tanX * tanX + tanZ * tanZ);
-                        }
-                        if (tanLen >= 0.05f)
-                        {
-                            dirX = tanX / tanLen;
-                            dirZ = tanZ / tanLen;
-                            wallDashed = true;
-                        }
-                    }
-                }
-
-                state.Velocity.x = dirX * burstSpeed;
-                state.Velocity.z = dirZ * burstSpeed;
-                if (wallDashed)
-                {
-                    state.Velocity.y = Mathf.Max(state.Velocity.y, 2.4f);
-                    state.WallDashStickTimer = DashWallStickTime;
-                }
-                else if (!state.Grounded)
-                {
-                    state.Velocity.y = Mathf.Max(state.Velocity.y, 2.2f);
-                    state.DashAirFloatTimer = DashAirFloatTime;
-                }
-
-                state.DashBufferTimer = 0f;
-                state.DashCooldown = DashCooldown;
-                state.DashFovPulse = DashFovPulseMax;
-                events.Dashed = true;
-            }
-
-            // 3. Crouch / Slide state & capsule height (1.8m <-> 0.9m)
+            // 2. Crouch / Slide state & capsule height (1.8m <-> 0.9m)
             bool wantsCrouch = input.CrouchHeld;
             bool canStand = HasCeilingClearance(state.Position, arena.Boxes);
             bool hasRampUnderFeet = SampleRampAt(state.Position.x, state.Position.z, arena.Ramps, out RampSample rampUnderFeet);
@@ -794,23 +703,22 @@ namespace JungleMomentum.Physics
                 hasRampUnderFeet &&
                 (state.Velocity.x * rampUnderFeet.DownX + state.Velocity.z * rampUnderFeet.DownZ >= -0.25f ||
                  wishX * rampUnderFeet.DownX + wishZ * rampUnderFeet.DownZ > 0.15f);
-            float postDashSpeed = HorizontalSpeed(state.Velocity);
+            float preSlideSpeed = HorizontalSpeed(state.Velocity);
 
             if (wantsCrouch || !canStand)
             {
                 if (state.Grounded &&
                     !state.IsSliding &&
-                    ((!state.IsCrouching && postDashSpeed >= SlideEntryMinSpeed) ||
-                     (wantsCrouch && events.Dashed && postDashSpeed >= SlideMinSpeed) ||
-                     (wantsCrouch && movingDownhillOnRamp && postDashSpeed >= 2.0f)))
+                    ((!state.IsCrouching && preSlideSpeed >= SlideEntryMinSpeed) ||
+                     (wantsCrouch && movingDownhillOnRamp && preSlideSpeed >= 2.0f)))
                 {
                     state.IsSliding = true;
                     events.SlideStarted = true;
-                    float dirX = postDashSpeed > 0.1f ? state.Velocity.x / postDashSpeed : Mathf.Sin(state.Yaw);
-                    float dirZ = postDashSpeed > 0.1f ? state.Velocity.z / postDashSpeed : Mathf.Cos(state.Yaw);
+                    float dirX = preSlideSpeed > 0.1f ? state.Velocity.x / preSlideSpeed : Mathf.Sin(state.Yaw);
+                    float dirZ = preSlideSpeed > 0.1f ? state.Velocity.z / preSlideSpeed : Mathf.Cos(state.Yaw);
                     float slideSpeed = state.SlideBoostCooldown <= 0f
-                        ? Mathf.Min(SlideMaxSpeed, Mathf.Max(postDashSpeed * 1.12f, SlideBoostSpeed))
-                        : postDashSpeed;
+                        ? Mathf.Min(SlideMaxSpeed, Mathf.Max(preSlideSpeed * 1.12f, SlideBoostSpeed))
+                        : preSlideSpeed;
                     state.Velocity.x = dirX * slideSpeed;
                     state.Velocity.z = dirZ * slideSpeed;
                     state.SlideBoostCooldown = 0.35f;
@@ -830,6 +738,20 @@ namespace JungleMomentum.Physics
             {
                 state.IsSliding = false;
             }
+
+            // 3. Hold-to-Sprint state (Left Shift)
+            bool wasSprinting = state.IsSprinting;
+            bool nowSprinting = input.SprintHeld && state.Grounded && !state.IsCrouching && !state.IsSliding && wishMag > 0.05f;
+            state.IsSprinting = nowSprinting;
+            if (nowSprinting && !wasSprinting)
+                events.SprintStarted = true;
+            else if (!nowSprinting && wasSprinting)
+                events.SprintStopped = true;
+
+            float sprintTarget = nowSprinting ? 1f : 0f;
+            float sprintRate = nowSprinting ? 8.5f : 6.0f;
+            state.SprintBlend = Mathf.Lerp(state.SprintBlend, sprintTarget, 1f - Mathf.Exp(-sprintRate * dt));
+            if (state.SprintBlend < 0.001f) state.SprintBlend = 0f;
 
             // 4. Crouch-Leaning (Q / E while crouching or sliding)
             int targetLean = 0;
@@ -863,7 +785,7 @@ namespace JungleMomentum.Physics
                     out Vector3 hitNormal);
 
                 float hSpeed = HorizontalSpeed(state.Velocity);
-                if (wallHit && hSpeed >= WallMinSpeed && (input.Forward >= 0f || state.WallDashStickTimer > 0f))
+                if (wallHit && hSpeed >= WallMinSpeed && input.Forward >= 0f)
                 {
                     float dotN = state.Velocity.x * hitNormal.x + state.Velocity.z * hitNormal.z;
                     float tanX = state.Velocity.x - hitNormal.x * dotN;
@@ -882,7 +804,7 @@ namespace JungleMomentum.Physics
                             state.Velocity.x = (tanX / tanLen) * boosted;
                             state.Velocity.z = (tanZ / tanLen) * boosted;
                         }
-                        else if (dotN > 0f && (state.WallDashStickTimer > 0f || dotN < 4.5f))
+                        else if (dotN > 0f && dotN < 4.5f)
                         {
                             state.Velocity.x = tanX;
                             state.Velocity.z = tanZ;
@@ -903,11 +825,10 @@ namespace JungleMomentum.Physics
                     state.Velocity.z += state.WallNormal.z * WallJumpOutward;
                     state.Velocity.y = WallJumpUp;
                     state.IsWallRunning = false;
-                    state.WallDashStickTimer = 0f;
                     state.WallCooldown = WallCooldownDuration;
                     state.JumpBufferTimer = 0f;
                     state.CoyoteTimer = 0f;
-                    state.DashFovPulse = Mathf.Max(state.DashFovPulse, 6.0f);
+                    state.FovPulse = Mathf.Max(state.FovPulse, 6.0f);
                     events.WallJumped = true;
                 }
                 else if (state.CoyoteTimer > 0f)
@@ -946,7 +867,7 @@ namespace JungleMomentum.Physics
                             state.Velocity.z *= clampScale;
                         }
                     }
-                    else if (!events.Dashed)
+                    else
                     {
                         ApplyGroundFriction(ref state.Velocity, SlideFriction * mods.SlideFrictionMultiplier, dt);
                     }
@@ -958,14 +879,15 @@ namespace JungleMomentum.Physics
                 }
                 else
                 {
-                    if (!events.Dashed)
-                    {
-                        ApplyGroundFriction(ref state.Velocity, GroundFriction * mods.GroundFrictionMultiplier, dt);
-                    }
-                    float maxGroundSpeed = state.IsCrouching ? CrouchWalkSpeed : BaseWalkSpeed;
+                    ApplyGroundFriction(ref state.Velocity, GroundFriction * mods.GroundFrictionMultiplier, dt);
+                    float sprintTop = BaseWalkSpeed * SprintSpeedMultiplier;
+                    float maxGroundSpeed = state.IsCrouching
+                        ? CrouchWalkSpeed
+                        : Mathf.Lerp(BaseWalkSpeed, sprintTop, state.SprintBlend);
+                    float groundAccel = GroundAccel * Mathf.Lerp(1f, SprintAccelMultiplier, state.SprintBlend) * mods.GroundAccelMultiplier;
                     if (wishMag > 0f)
                     {
-                        AccelerateGround(ref state.Velocity, wishX, wishZ, maxGroundSpeed * wishMag, GroundAccel * mods.GroundAccelMultiplier, dt);
+                        AccelerateGround(ref state.Velocity, wishX, wishZ, maxGroundSpeed * wishMag, groundAccel, dt);
                     }
                 }
             }
@@ -979,9 +901,7 @@ namespace JungleMomentum.Physics
                 float baseGrav = Gravity * mods.GravityMultiplier;
                 float grav = state.IsWallRunning
                     ? baseGrav * 0.28f
-                    : state.DashAirFloatTimer > 0f
-                        ? baseGrav * 0.35f
-                        : baseGrav;
+                    : baseGrav;
 
                 float gravDelta = grav * dt;
                 state.Velocity.y -= gravDelta;
@@ -1061,7 +981,7 @@ namespace JungleMomentum.Physics
                         state.Velocity.z += pad.ImpulseZ;
                         state.Grounded = false;
                         state.IsSliding = false;
-                        state.DashFovPulse = Mathf.Max(state.DashFovPulse, 10.0f);
+                        state.FovPulse = Mathf.Max(state.FovPulse, 10.0f);
                         events.LaunchPadTriggered = true;
                     }
                 }

@@ -9,7 +9,7 @@ namespace JungleMomentum.UI
 {
     /// <summary>
     /// uGUI + TextMeshPro skewed HUD displaying live horizontal speed, peak speed,
-    /// movement state, dash cooldown, Dual-Mass spring load bars, active character profile,
+    /// movement state, sprint pace bar, Dual-Mass spring load bars, active character profile,
     /// camera mode, near-pole slingshot prompt, technique callouts, and pause state.
     /// </summary>
     public class SpeedometerHud : MonoBehaviour
@@ -22,7 +22,7 @@ namespace JungleMomentum.UI
         [SerializeField] private TMP_Text peakSpeedText;
         [SerializeField] private TMP_Text stateBadgeText;
         [SerializeField] private UnityEngine.UI.Image stateBadgeBg;
-        [SerializeField] private UnityEngine.UI.Image dashFillBar;
+        [SerializeField] private UnityEngine.UI.Image sprintFillBar;
         [SerializeField] private UnityEngine.UI.Image upperSpringBar;
         [SerializeField] private UnityEngine.UI.Image lowerSpringBar;
         [SerializeField] private UnityEngine.UI.Image speedAccentStripe;
@@ -39,10 +39,10 @@ namespace JungleMomentum.UI
         [SerializeField] private GameObject pauseOverlay;
 
         private static readonly Color GroundColor = new Color(0.16f, 0.19f, 0.24f, 0.95f);
+        private static readonly Color SprintColor = new Color(0.96f, 0.16f, 0.50f, 0.95f);
         private static readonly Color AirColor = new Color(0.14f, 0.42f, 0.78f, 0.95f);
         private static readonly Color SlideColor = new Color(0.95f, 0.62f, 0.05f, 0.95f);
         private static readonly Color WallRunColor = new Color(0.0f, 0.72f, 0.85f, 0.95f);
-        private static readonly Color DashColor = new Color(0.96f, 0.16f, 0.50f, 0.95f);
         private static readonly Color SlingshotColor = new Color(0.75f, 0.98f, 0.05f, 0.95f);
 
         private void Awake()
@@ -57,7 +57,7 @@ namespace JungleMomentum.UI
             TMP_Text peakTxt,
             TMP_Text stateTxt,
             UnityEngine.UI.Image stateBg,
-            UnityEngine.UI.Image dashBar,
+            UnityEngine.UI.Image sprintBar,
             UnityEngine.UI.Image upperBar,
             UnityEngine.UI.Image lowerBar,
             UnityEngine.UI.Image speedStripe,
@@ -74,7 +74,7 @@ namespace JungleMomentum.UI
             peakSpeedText = peakTxt;
             stateBadgeText = stateTxt;
             stateBadgeBg = stateBg;
-            dashFillBar = dashBar;
+            sprintFillBar = sprintBar;
             upperSpringBar = upperBar;
             lowerSpringBar = lowerBar;
             speedAccentStripe = speedStripe;
@@ -110,11 +110,14 @@ namespace JungleMomentum.UI
             if (stateBadgeBg != null)
                 stateBadgeBg.color = GetStateColor(kind);
 
-            if (dashFillBar != null)
+            if (sprintFillBar != null)
             {
-                float ratio = 1f - Mathf.Clamp01(s.DashCooldown / KinetaPhysics.DashCooldown);
-                dashFillBar.fillAmount = ratio;
-                dashFillBar.color = ratio >= 0.999f ? accent : new Color(0.55f, 0.6f, 0.68f, 0.85f);
+                float sprintTop = KinetaPhysics.BaseWalkSpeed * KinetaPhysics.SprintSpeedMultiplier;
+                float paceRatio = Mathf.Clamp01(speed / sprintTop);
+                sprintFillBar.fillAmount = paceRatio;
+                sprintFillBar.color = s.IsSprinting || speed > KinetaPhysics.BaseWalkSpeed * 1.05f
+                    ? accent
+                    : new Color(0.45f, 0.52f, 0.62f, 0.85f);
             }
 
             if (upperSpringBar != null && dm != null)
@@ -163,18 +166,19 @@ namespace JungleMomentum.UI
                 }
             }
 
-            if (pauseOverlay != null && pauseOverlay.activeSelf != player.IsPaused)
-                pauseOverlay.SetActive(player.IsPaused);
+            bool showPause = player.IsPaused && !player.IsControlLocked;
+            if (pauseOverlay != null && pauseOverlay.activeSelf != showPause)
+                pauseOverlay.SetActive(showPause);
         }
 
         private static Color GetStateColor(MovementStateKind kind)
         {
             return kind switch
             {
+                MovementStateKind.Sprint => SprintColor,
                 MovementStateKind.Air => AirColor,
                 MovementStateKind.Slide => SlideColor,
                 MovementStateKind.WallRun => WallRunColor,
-                MovementStateKind.Dash => DashColor,
                 MovementStateKind.Slingshot => SlingshotColor,
                 _ => GroundColor
             };

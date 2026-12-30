@@ -790,9 +790,9 @@ namespace JungleMomentum.Editor
             TMP_Text speedTxt = CreateTmp(speedPanel, "SpeedValue", "00.0", 68f, FontStyles.Bold | FontStyles.Italic, TextAlignmentOptions.MidlineRight, Color.white, new Vector2(-92f, -52f), new Vector2(280f, 76f), new Vector2(1f, 1f));
             CreateTmp(speedPanel, "SpeedUnit", "m/s", 24f, FontStyles.Bold | FontStyles.Italic, TextAlignmentOptions.BottomLeft, Hex("#94A3B8"), new Vector2(-22f, -86f), new Vector2(62f, 34f), new Vector2(1f, 1f));
 
-            // Dash Cooldown Bar
-            CreateTmp(speedPanel, "DashLabel", "DASH", 13f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, Hex("#CBD5E1"), new Vector2(18f, 35f), new Vector2(56f, 18f), new Vector2(0f, 0f));
-            UnityEngine.UI.Image dashBar = CreateFilledBar(speedPanel, "DashBar", new Vector2(78f, 44f), new Vector2(310f, 12f), Hex("#FFD000"), whiteSprite);
+            // Sprint Pace Bar
+            CreateTmp(speedPanel, "SprintLabel", "PACE", 13f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, Hex("#CBD5E1"), new Vector2(18f, 35f), new Vector2(56f, 18f), new Vector2(0f, 0f));
+            UnityEngine.UI.Image sprintBar = CreateFilledBar(speedPanel, "SprintBar", new Vector2(78f, 44f), new Vector2(310f, 12f), Hex("#FFD000"), whiteSprite);
 
             // Spring Load Bars (Upper / Lower)
             CreateTmp(speedPanel, "SpringLabel", "MASS", 13f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, Hex("#CBD5E1"), new Vector2(18f, 11f), new Vector2(56f, 18f), new Vector2(0f, 0f));
@@ -802,7 +802,7 @@ namespace JungleMomentum.Editor
             // --- BOTTOM-LEFT CONTROLS STRIP ---
             RectTransform ctrlPanel = CreatePanel(canvasGo.transform, "ControlsStrip", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(28f, 24f), new Vector2(880f, 38f), Hex("#0F131A", 0.85f), whiteSprite);
             AddOutline(ctrlPanel.gameObject, Color.black, 2f);
-            CreateTmp(ctrlPanel, "ControlsText", "WASD Move  |  SPACE Jump  |  SHIFT Dash  |  C Slide  |  Q/E Lean & Pole  |  V Cam  |  R Reset  |  1-4 Cast", 15f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, Hex("#E2E8F0"), new Vector2(16f, 0f), new Vector2(848f, 32f), new Vector2(0f, 0.5f));
+            CreateTmp(ctrlPanel, "ControlsText", "WASD Move  |  SPACE Jump  |  SHIFT Sprint  |  C Slide  |  Q/E Lean & Pole  |  V Cam  |  R Reset  |  1-4 Cast", 15f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, Hex("#E2E8F0"), new Vector2(16f, 0f), new Vector2(848f, 32f), new Vector2(0f, 0.5f));
 
             // --- CENTER CROSSHAIR, POLE PROMPT & TECHNIQUE BANNER ---
             CreateImage(canvasGo.transform, "CrosshairDot", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(6f, 6f), new Color(1f, 1f, 1f, 0.85f), whiteSprite);
@@ -823,7 +823,7 @@ namespace JungleMomentum.Editor
             hud.BindElements(
                 player,
                 speedTxt, peakTxt, stateTxt, stateBg,
-                dashBar, upperBar, lowerBar, speedStripe,
+                sprintBar, upperBar, lowerBar, speedStripe,
                 charNameTxt, charStatsTxt, camModeTxt, charStripe,
                 poleTxt, techTxt, pausePanel.gameObject);
         }

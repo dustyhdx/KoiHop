@@ -49,23 +49,32 @@ namespace JungleMomentum.Editor
                 Check("Unmodified Flat Jump Peak", peakY >= 1.60f && peakY <= 1.72f, $"peakY={peakY:F3} m (expected ~1.645-1.681 m)");
             }
 
-            // 3. Uncapped Dash parity: max(18, speed * 1.15)
+            // 3. Hold-to-Sprint (~1.4x base run speed = 10.5 m/s while holding Shift, smoothly easing back to 7.5 m/s on release)
             {
                 ArenaGeometry arena = MakeFlatArena();
-                PlayerPhysicsState st1 = KinetaPhysics.CreateInitialPlayerState(Vector3.zero, 0f);
-                MovementInput dashInp = new MovementInput { Forward = 1f, DashJustPressed = true };
-                KinetaPhysics.Step(ref st1, in dashInp, arena, Dt);
-                float dashFromRest = KinetaPhysics.HorizontalSpeed(st1.Velocity);
+                PlayerPhysicsState st = KinetaPhysics.CreateInitialPlayerState(Vector3.zero, 0f);
+                MovementInput sprintInp = new MovementInput { Forward = 1f, SprintHeld = true };
+                bool sprintStarted = false;
+                bool sprintStopped = false;
+                for (int i = 0; i < 240; i++)
+                {
+                    MovementEvents ev = KinetaPhysics.Step(ref st, in sprintInp, arena, Dt);
+                    if (ev.SprintStarted) sprintStarted = true;
+                }
+                float sprintSpeed = KinetaPhysics.HorizontalSpeed(st.Velocity);
 
-                PlayerPhysicsState st2 = KinetaPhysics.CreateInitialPlayerState(Vector3.zero, 0f);
-                st2.Velocity = new Vector3(0f, 0f, 20.0f);
-                KinetaPhysics.Step(ref st2, in dashInp, arena, Dt);
-                float dashFromFast = KinetaPhysics.HorizontalSpeed(st2.Velocity);
+                MovementInput walkInp = new MovementInput { Forward = 1f, SprintHeld = false };
+                for (int i = 0; i < 240; i++)
+                {
+                    MovementEvents ev = KinetaPhysics.Step(ref st, in walkInp, arena, Dt);
+                    if (ev.SprintStopped) sprintStopped = true;
+                }
+                float easedSpeed = KinetaPhysics.HorizontalSpeed(st.Velocity);
 
                 Check(
-                    "Uncapped Dash",
-                    Mathf.Abs(dashFromRest - 18.0f) < 0.05f && Mathf.Abs(dashFromFast - 23.0f) < 0.05f,
-                    $"fromRest={dashFromRest:F2} m/s (exp 18.00), from20={dashFromFast:F2} m/s (exp 23.00)");
+                    "Hold-to-Sprint (1.4x Top Speed & Smooth Ease-Back)",
+                    sprintStarted && sprintStopped && Mathf.Abs(sprintSpeed - 10.5f) < 0.12f && Mathf.Abs(easedSpeed - 7.5f) < 0.10f,
+                    $"sprint={sprintSpeed:F2} m/s (exp 10.50), eased={easedSpeed:F2} m/s (exp 7.50), events=({sprintStarted},{sprintStopped})");
             }
 
             // 4. Speed Pole launch clamped to 22 m/s + 3D pitch climb
@@ -203,37 +212,43 @@ namespace JungleMomentum.Editor
                     $"Vexa={vexaPeak:F3}m, Solana={solanaPeak:F3}m, Kora={koraPeak:F3}m, Lumi={lumiPeak:F3}m");
             }
 
-            // 9. Dash-Cancel verification (jump within 200ms of dash -> 3x stiffness, 1.0 damping for 150ms)
+            // 9. Speed/Input-Adaptive Stop Damping (kills lingering left-right hip wobble within ~0.35s of stopping)
             {
                 ArenaGeometry arena = MakeFlatArena();
                 PlayerPhysicsState st = KinetaPhysics.CreateInitialPlayerState(Vector3.zero, 0f);
-                DualMassSettings dms = profiles.TryGetValue("solana", out var sol)
+                CharacterPhysicsProfile sol = profiles.TryGetValue("solana", out var sProf) ? sProf : null;
+                PhysicsModifiers solMods = sol != null ? sol.ComputeModifiers() : PhysicsModifiers.Default;
+                DualMassSettings dms = sol != null
                     ? ToDualMassSettings(sol)
                     : new DualMassSettings { UpperTorsoMass = 0.7f, GlutealMass = 2.0f, Stiffness = 90f, DampingRatio = 0.45f, FeedbackStrength = 0.35f };
                 var dm = new DualMassSystem();
                 dm.Reset(Vector3.zero, true, in dms);
 
-                MovementInput dashInp = new MovementInput { Forward = 1f, DashJustPressed = true };
-                MovementEvents ev0 = KinetaPhysics.Step(ref st, in dashInp, arena, Dt);
-                dm.Step(ref st, in dashInp, in ev0, in dms, Dt);
-
-                bool triggered = false;
-                float remAfterTrigger = 0f;
-                for (int i = 1; i <= 12; i++)
+                // Sprint and strafe left-right hard to excite a big lower-body lateral swing
+                float peakSwing = 0f;
+                for (int i = 0; i < 96; i++)
                 {
-                    MovementInput inp = new MovementInput { Forward = 1f, JumpJustPressed = (i == 6) }; // 50ms after dash
-                    MovementEvents ev = KinetaPhysics.Step(ref st, in inp, arena, Dt);
-                    DualMassEvents dmEv = dm.Step(ref st, in inp, in ev, in dms, Dt);
-                    if (dmEv.DashCancelTriggered)
-                    {
-                        triggered = true;
-                        remAfterTrigger = dm.DashCancelRemaining;
-                    }
+                    MovementInput inp = new MovementInput { Forward = 1f, SprintHeld = true, Right = i < 48 ? 1f : -1f };
+                    MovementEvents ev = KinetaPhysics.Step(ref st, in inp, arena, Dt, in solMods);
+                    dm.Step(ref st, in inp, in ev, in dms, Dt);
+                    peakSwing = Mathf.Max(peakSwing, Mathf.Abs(dm.LastLowerLateralOffset));
                 }
-                Check("DualMass Dash-Cancel", triggered && Mathf.Abs(remAfterTrigger - 0.15f) < 0.02f, $"triggered={triggered}, timer={remAfterTrigger:F3}s (exp 0.150s)");
+
+                // Release all input and measure lower-body lateral offset 0.35s later (42 ticks)
+                MovementInput stopInp = default;
+                for (int i = 0; i < 42; i++)
+                {
+                    MovementEvents ev = KinetaPhysics.Step(ref st, in stopInp, arena, Dt, in solMods);
+                    dm.Step(ref st, in stopInp, in ev, in dms, Dt);
+                }
+                float settledLat = Mathf.Abs(dm.LastLowerLateralOffset);
+                Check(
+                    "DualMass Stop-Damping Clean Settle (<=0.35s)",
+                    peakSwing > 0.25f && settledLat < 0.04f,
+                    $"peakStrafeSwing={peakSwing:F3} -> after 0.35s stop={settledLat:F4} (exp <0.040)");
             }
 
-            // 10. Inertia Whip verification (Kora top-based)
+            // 10. Inertia Whip verification (Kora top-based airborne whip)
             {
                 ArenaGeometry arena = MakeFlatArena();
                 PlayerPhysicsState st = KinetaPhysics.CreateInitialPlayerState(new Vector3(0f, 8f, 0f), 0f);
@@ -246,10 +261,11 @@ namespace JungleMomentum.Editor
                 var dm = new DualMassSystem();
                 dm.Reset(st.Velocity, false, in koraDms);
 
-                // Induce strong rightward air-dash so upper torso lags hard left (offset.x < -0.25)
-                MovementInput dashRight = new MovementInput { Right = 1f, DashJustPressed = true };
-                MovementEvents evDash = KinetaPhysics.Step(ref st, in dashRight, arena, Dt, in koraMods);
-                dm.Step(ref st, in dashRight, in evDash, in koraDms, Dt);
+                // Induce strong rightward lateral launch (e.g. off wall-kick / pole carve) so upper torso lags hard left (offset.x < -0.25)
+                st.Velocity.x += 12.0f;
+                MovementInput carveRight = new MovementInput { Right = 1f };
+                MovementEvents evCarve = KinetaPhysics.Step(ref st, in carveRight, arena, Dt, in koraMods);
+                dm.Step(ref st, in carveRight, in evCarve, in koraDms, Dt);
 
                 bool armed = false;
                 bool whipped = false;
@@ -258,7 +274,6 @@ namespace JungleMomentum.Editor
                 for (int i = 0; i < 90; i++)
                 {
                     if (dm.IsWhipArmed) armed = true;
-                    // Strafe right to match rightward spring snap-back
                     MovementInput inp = new MovementInput { Right = 1f };
                     float preSpd = KinetaPhysics.HorizontalSpeed(st.Velocity);
                     MovementEvents ev = KinetaPhysics.Step(ref st, in inp, arena, Dt, in koraMods);
@@ -317,12 +332,15 @@ namespace JungleMomentum.Editor
                         worstIdleSpeed = Mathf.Max(worstIdleSpeed, spd);
                     }
 
-                    // B: Dash then stop & coast for 4s
+                    // B: Sprint then stop & coast for 4s
                     PlayerPhysicsState coastSt = KinetaPhysics.CreateInitialPlayerState(Vector3.zero, 0f);
                     dm.Reset(Vector3.zero, true, in dms);
-                    MovementInput dash = new MovementInput { Forward = 1f, DashJustPressed = true };
-                    MovementEvents ev0 = KinetaPhysics.Step(ref coastSt, in dash, arena, Dt, in mods);
-                    dm.Step(ref coastSt, in dash, in ev0, in dms, Dt);
+                    MovementInput sprint = new MovementInput { Forward = 1f, SprintHeld = true };
+                    for (int i = 0; i < 90; i++)
+                    {
+                        MovementEvents ev0 = KinetaPhysics.Step(ref coastSt, in sprint, arena, Dt, in mods);
+                        dm.Step(ref coastSt, in sprint, in ev0, in dms, Dt);
+                    }
                     for (int i = 0; i < 480; i++)
                     {
                         MovementEvents ev = KinetaPhysics.Step(ref coastSt, in none, arena, Dt, in mods);
@@ -335,7 +353,7 @@ namespace JungleMomentum.Editor
                         allZeroDrift = false;
                 }
 
-                // C: Extreme stiffness + low mass + Dash-Cancel stability check (k=200*3=600, m=0.5)
+                // C: Extreme stiffness + low mass stability check (k=200, m=0.5)
                 {
                     ArenaGeometry arena = MakeFlatArena();
                     PlayerPhysicsState st = KinetaPhysics.CreateInitialPlayerState(Vector3.zero, 0f);
@@ -350,7 +368,7 @@ namespace JungleMomentum.Editor
                         MovementInput inp = new MovementInput
                         {
                             Forward = 1f,
-                            DashJustPressed = (i == 0),
+                            SprintHeld = true,
                             JumpJustPressed = (i == 3)
                         };
                         MovementEvents ev = KinetaPhysics.Step(ref st, in inp, arena, Dt);
