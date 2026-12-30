@@ -1,0 +1,156 @@
+# JUNGLE MOMENTUM — Unity 6 URP Agent Instructions
+
+## Role & Goal
+Build **JUNGLE MOMENTUM** in **Unity 6 (URP)** using C#, Input System, Cinemachine, ProBuilder, **UniVRM (VRM 1.0)**, and **uGUI** (Canvas + TextMeshPro) for the skewed HUD and Visual Novel overlays.
+- **Genre:** Comedic 3D physics-driven parkour + jungle dating sim.
+- **Aesthetic:** Stylized anime inspired by *Zenless Zone Zero* (100% original characters, art, and UI—no copyrighted IP names or logos). All four characters are clearly adults (college-age / mid-20s or older) in face, height, and build at every mass setting, and fully clothed. Tone is playful, high-energy comedic PG-13.
+- **Core Loop:** Walk the Jungle Hub, pick 1 of 4 characters, **play as that character** on their route, clear it fast and stylishly, then play a visual novel date scene reacting to the run.
+
+---
+
+## 1. Reference Files & Tooling Rules
+- `Reference/physics.ts` and `Reference/types.ts` sit in the repo root outside `Assets/`. Read both before writing Phase 1 code.
+- **Direct CLI Workflow (Unity):** Use `unity command`, `unity eval`, and `unity status` via `com.unity.pipeline` rather than a Unity MCP. Always check Unity Console logs for zero compile/runtime errors after edits.
+- **VRoid Character MCP (`vroid`):** Use the connected `vroid` stdio MCP server (running against isolated lab `C:\VRoid-Character-Lab` with `--profile compact`) to author, preview, save, and export all four playable VRM 1.0 characters starting in Phase 2.
+- **UI Framework:** Use **uGUI + TextMeshPro** for all HUD, Pause/Mass Lab, Romance Board, and Visual Novel UI (skewed `RectTransform` panels, thick black borders, halftone shaders/materials).
+- **Code Quality:** Keep all scripts under `Assets/_JungleMomentum/Scripts/` in clean namespaces (`JungleMomentum.Physics`, `JungleMomentum.Player`, `JungleMomentum.Data`, `JungleMomentum.UI`, `JungleMomentum.Audio`). Complete files only—no TODOs or stubs.
+
+---
+
+## 2. Build Order (Stop After Every Phase)
+After each phase: compile cleanly in Unity with zero console errors, run the phase's `[CliCommand]` verification script, report briefly, and **stop and wait for playtest feedback**. Apply feedback as targeted edits, not rewrites.
+
+1. **Phase 1 — Movement Core & Grey-Box:** 120 Hz `KinetaPhysics.cs` port, `DualMassSystem.cs`, `CharacterPhysicsProfile` ScriptableObjects (for Solana, Kora, Vexa, Lumi), `JunglePlayerController.cs` (raw mouse look, 3rd-person default + `V` 1st-person toggle, grey-box proxy rig showing live spring follow-through & squash-and-stretch), `[CliCommand("verify-physics")]` parity test, ProBuilder grey-box test arena, and speedometer HUD.
+2. **Phase 2 — Solana (VRM 1.0 Kuudere Nun), Route & Scoring:** Install UniVRM 1.0 packages, author **Solana** via `vroid` MCP and export VRM 1.0 into Unity, bind her `Vrm10Instance` to `JunglePlayerController` + `DualMassSystem`, build *Cascading Temple Chutes* (3 sections, 3 checkpoints, Finish Gate—tuned for her bottom-based Slide & Bounce physics), millisecond timer, personal best, split deltas, Chemistry Rank (`C/B/A/S`), and `[CliCommand("verify-routes")]` reach/gap verifier.
+3. **Phase 3 — Date Scene, Hub & Romance Board:** Solana's 1 s slow-mo `DATE CLEAR!` camera blend, Visual Novel overlay using her VRM 1.0 expressions (4 rank openers, 3 choices, 3 endings, 4 expressions written in her stoic kuudere voice), walkable Jungle Hub, Romance Board, and JSON `PlayerPrefs`/file persistence.
+4. **Phase 4 — Remaining 3 Characters (VRM 1.0) & Routes:** Author **Kora** (bakadere half-cow, top-based Drift Sprinter, *Emerald Canopy Run*), **Vexa** (tsundere adventurer, balanced Juggernaut, *Sunken Monolith Abyss*), and **Lumi** (bokuko college tomboy, minimal-physics Acrobat, *Spire Vine Ascent*) via `vroid` MCP → VRM 1.0 → UniVRM import/bind, plus their 3 routes and bespoke Visual Novel date scenes, all passing `verify-routes`.
+5. **Phase 5 — ZZZ Polish & Audio:** URP 3-band cel-shading Shader Graph / MToon10 tuning with `_SpringLoad` Fresnel rim, `RenderObjects` ink-outline feature, dynamic hub/route music crossfade + low-pass dialogue filter, and tactile SFX.
+
+---
+
+## 3. Physics, Input & Camera Spec
+- **Timestep:** Fixed 120 Hz (`Time.fixedDeltaTime = 1f / 120f`). Visual transform interpolates position only; mouse look applies immediately in `Update` with zero smoothing.
+- **Defaults:** Sensitivity `1.8` (yaw per mouse count = `sensitivity * 0.022°`), horizontal FOV `103` (range `90–115`), SFX volume `0.7`, music volume `0.42`.
+- **Controls (Unity Input System):**
+  - `WASD` / `Space`: Move / Jump
+  - `Shift`: Dash
+  - `C`: Crouch & Slide
+  - `Q` / `E`: Crouch-lean (`E` or airborne `Space` triggers Speed Pole)
+  - `V` / `R` / `H` / `Esc`: Camera toggle / Restart route / Return to Hub / Pause
+- **Camera:** **Default to third-person on launch** (behind-the-shoulder Cinemachine chase cam with `CinemachineDeoccluder` instant pull-in / smooth ease-out, subtle `dashFovPulse`, wall-run `cameraRollDeg`, and `leanOffset`). `V` toggles to first-person (hides character head, adds subtle inertia sway).
+
+---
+
+## 4. Cast, Character Profiles & Dual-Mass Physics
+Port `Reference/physics.ts` faithfully into `KinetaPhysics.cs` with an optional `PhysicsModifiers` struct (all multipliers defaulting to `1f`). Preserve exact original behavior—including uncapped dash (`max(18, speed * 1.15)`) and pole launch clamping to `22 m/s`.
+
+### Character Profiles (`CharacterPhysicsProfile` ScriptableObject)
+| Character | Dere / Concept | Physics Distribution | Torso / Glute Mass | Stiffness / Damping | Feedback | Accent | Playstyle & Route |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **Solana** (Slide & Bounce) | Kuudere Nun | **Bottom-based** | `0.7 / 2.0` | `90 / 0.45` | `0.35` | `#FFD000` (Acid Gold) | Lower-body driven; glued downhill slides & huge Slam-Bounces · *Cascading Temple Chutes* |
+| **Kora** (Drift Sprinter) | Bakadere Half-Cow | **Top-based** | `1.9 / 0.7` | `70 / 0.28` | `0.35` | `#00E5FF` (Electric Cyan) | Upper-body driven; huge momentum carry, lunges & Inertia Whips · *Emerald Canopy Run* |
+| **Vexa** (Juggernaut) | Classic Tsundere Adventurer | **Balanced** | `1.8 / 1.8` | `60 / 0.35` | `0.35` | `#FF2A85` (Hot Magenta) | Evenly balanced heavy top & bottom; unstoppable momentum · *Sunken Monolith Abyss* |
+| **Lumi** (Acrobat) | Bokuko College Tomboy | **Minimal / Barely Any** | `0.6 / 0.6` | `140 / 0.70` | `0.10` | `#D4FF00` (Acid Lime) | Featherweight with minimal secondary sway; razor-sharp air-strafes · *Spire Vine Ascent* |
+
+### Character Design, Voice & VRoid Visual Specs
+1. **Solana — Kuudere Nun (Adult, mid-20s+, Bottom-Based Physics):**
+   - *Personality & Dialogue:* Calm, stoic, and seemingly detached on the outside, treating absurd 30 m/s parkour runs as solemn spiritual discipline—with quiet loyalty, dry deadpan humor, and genuine understated warmth slipping through as Chemistry rises.
+   - *Visual Spec:* Curvy, pear/lower-heavy adult silhouette emphasizing her bottom-based physics; straight silver-white hair with soft bangs and chin-length face-framing strands; half-lidded muted crimson eyes; serene faint smile. Sleek black-and-white nun habit: black veil with white trim and white headband, pale collar with a small gold cross, white gloves with dark cuffs, form-fitting dark habit dress with tied side slits layered cleanly over fitted dark undershorts (PG-13 safe during parkour), dark thigh-high stockings, and dark boots.
+   - *SpringBone Focus:* Lower habit tails, flowing veil panels, and lower-body follow-through.
+2. **Kora — Airhead Bakadere Half-Cow (Adult, mid-20s+, Top-Based Physics, Comedic Anchor):**
+   - *Personality & Dialogue:* The funniest of the four. Spacey, clumsy, and unintentionally absurd—casually zoning out mid-sentence, making bizarre bovine detours, or misunderstanding obvious cues. Crucially, she **rarely panics, blushes, or raises her voice**; she delivers complete nonsense with relaxed, unbothered deadpan serenity.
+   - *Visual Spec:* Curvy, top-heavy adult half-human, half-cow build emphasizing her upper-torso physics; shaggy chocolate-brown and white two-tone hair; expressive red eyes; small pale curved horns; floppy cow ears (gold hoop earring on right ear); natural brown-and-white bovine spot markings across skin; spotted tufted cow tail; fur-tufted lower legs ending in dark hooves. Olive-green cropped bomber jacket with yellow ribbed cuffs/hem and sleeve zip pocket, dark leather collar with chunky gold cowbell, layered over a fitted athletic top and high-waisted dark streetwear/athletic shorts so she is fully clothed and PG-13 while keeping her spots, tail, and hooves prominent.
+   - *SpringBone Focus:* Upper-torso follow-through, chunky cowbell charm, cow ears, shaggy hair tufts, and spotted tail.
+3. **Vexa — Classic Tsundere Adventurer (Adult, mid-20s+, Balanced Physics):**
+   - *Personality & Dialogue:* Fiery, competitive, prickly, defensive, and sharp-tongued at the start—treating every run like a rivalry she refuses to lose—gradually cracking into fiercely protective, caring, easily flustered affection once trust builds.
+   - *Visual Spec:* Original anime brawler/adventurer design (no third-party IP names). Balanced hourglass athletic adult build reflecting equal top-and-bottom mass; long flowing crimson-red hair with a stray ahoge and face-framing strands; dark headband with a gold-trimmed centerpiece; sharp crimson eyes. Open dark charcoal jacket with cream fur-trimmed collar and white double-striped cuffs, cropped white zip-up athletic top, fingerless dark gloves, belted black shorts with layered brown leather straps (plus optional hip scabbard accent), dark thigh-high stockings, and tall brown buttoned leather boots.
+   - *SpringBone Focus:* Long crimson hair, ahoge, open jacket tails, and balanced upper/lower follow-through.
+4. **Lumi — Bokuko Tomboy College Student (Adult college student, 20s, Minimal Physics):**
+   - *Personality & Dialogue:* Boyish, masculine-leaning casual speech ("bro" energy, unpretentious, action-first mindset, zero fuss) and fierce ride-or-die loyalty—contrasted with sudden, disarming flashes of bashfulness and vulnerability whenever romance or genuine compliments enter the conversation.
+   - *Visual Spec:* Tall, lean, compact athletic adult college build (explicitly **college streetwear**, never a high-school uniform) with minimal secondary physics excursion; short tousled/spiky brick-red hair with side flips; bright red eyes; energetic smirk. Open emerald-green collegiate jacket/varsity overshirt with rolled-up sleeves over a relaxed white shirt/tee, dark athletic pleated skort layered over black compression spats/bike shorts, and red-and-white low-top canvas sneakers.
+   - *SpringBone Focus:* Tight, crisp hair tips and jacket lapels (keep secondary bounce very restrained to match her minimal-physics profile).
+
+### Multipliers
+With `u = upperTorsoMass - 1`, `l = glutealMass - 1`, and `T = 1 + 0.25f * u + 0.15f * l`:
+- Gravity: `1 + 0.08f * l`
+- Downhill slide accel: `1 + 0.35f * l`
+- Slide friction: `1 - 0.30f * l`
+- Ground accel, Ground friction, Air accel: `1f / T`
+- Character model yaw turn rate: `14f / T` rad/s (**never slow or smooth mouse look**).
+
+### 4-Substep Spring-Damper Force Feedback (`DualMassSystem.cs`)
+Two point masses (`m = 0.3f * massValue`) against body mass `1`. Run 4 mini-substeps (`subDt = dt / 4f`) after every physics step so high stiffness + low mass + Dash-cancel stays stable:
+
+~~~csharp
+dv = state.Velocity - prevVelocity;
+dv.y += gravityAppliedThisStep;
+dv = Vector3.ClampMagnitude(dv, 10f);
+Vector3 push = Vector3.zero;
+
+foreach (var body in bodies) // upper, lower
+{
+    body.Vel -= dv;
+    float c = 2f * dampingRatio * Mathf.Sqrt(stiffness * body.M);
+    float subDt = dt * 0.25f;
+    for (int i = 0; i < 4; i++)
+    {
+        Vector3 force = -(stiffness * body.Offset + c * body.Vel);
+        body.Vel += (force / body.M) * subDt;
+        body.Offset = Vector3.ClampMagnitude(body.Offset + body.Vel * subDt, 1f);
+        push += (stiffness * body.Offset + c * body.Vel) * subDt;
+    }
+}
+
+push.x *= profile.feedbackStrength; // 0.35 for Solana/Kora/Vexa, 0.10 for Lumi
+push.z *= profile.feedbackStrength;
+push.y = state.IsGrounded ? 0f : push.y * 0.15f;
+// If wall-running, project out push along wallNormal.
+
+state.Velocity += push;
+borrowed += push;
+Vector3 returned = borrowed * (dt / 0.3f);
+state.Velocity -= returned;
+borrowed -= returned;
+prevVelocity = state.Velocity;
+~~~
+
+- Reset offsets, spring velocities, and `borrowed` on restart, respawn, and character swap; zero `borrowed.y` on touchdown.
+- **Dash-Cancel:** Jump, wall-kick, or slide within `200 ms` of a dash uses `3x` stiffness and damping ratio `1.0` for `150 ms`.
+- **Inertia Whip:** Arms when upper spring lateral offset (relative to camera yaw) `> 0.25` in the air; fires within `250 ms` when swinging back with matching strafe input. Reward: horizontal speed `*= (1 + 0.05f * upperTorsoMass)`, `0.8 s` cooldown.
+- **Slam-Bounce:** After landing with `impactSpeed >= 11 m/s`, jumping within `160 ms` (buffered counts) triggers launch. With `s = Mathf.Clamp01((glutealMass - 0.5f) / 1.5f)`: `vel.y = 8.6f * (1 + 0.6f * s)`, horizontal speed `*= (1 + 0.2f * s)` + shockwave ring VFX & chime.
+
+---
+
+## 5. Character Pipeline (`vroid` MCP → VRM 1.0 → Unity 6 URP)
+- **UniVRM 1.0 Packages (Required from Phase 2 onward):**
+  Install via UPM (`Packages/manifest.json` or Package Manager → *Add package from git URL*):
+  - `com.vrmc.gltf`: `https://github.com/vrm-c/UniVRM.git?path=/Packages/UniGLTF#v0.131.5`
+  - `com.vrmc.vrm`: `https://github.com/vrm-c/UniVRM.git?path=/Packages/VRM10#v0.131.5`
+  - **VRM 1.0 Only:** Never export or import VRM 0.x (VRM 0.x MToon is unsupported in URP and falls back to flat `UniGLTF/UniUnlit`). Verify imported character materials use `VRM10/Universal Render Pipeline/MToon10`.
+- **VRoid MCP Authoring Workflow (`vroid` server):**
+  1. Call `list_face_params` and pass its `model_token` as `expected_model` on edits (refresh the token whenever switching models).
+  2. Capture multi-angle baselines and verification views with `capture_review` before and after slider, hair, texture, and outfit changes.
+  3. Build each character to match Section 4's visual specs (adult proportions reflecting each character's bottom-based / top-based / balanced / minimal silhouette, fully clothed PG-13 outfits, custom textures where needed—such as Solana's nun habit/veil and Kora's bovine spots, horns, ears, cowbell, and tail). Calibrate height *after* hair styling because hair affects live height measurement.
+  4. Save an editable backup via `save_as` (e.g., `solana-v1.vroid`), then export **VRM 1.0** via `export_vrm` with a distinct `.vrm` filename and title metadata.
+  5. Because the lab isolates file writes inside `C:\VRoid-Character-Lab\saves\`, copy each exported `.vrm` into `Assets/_JungleMomentum/Art/Characters/<Name>/<Name>.vrm` and let Unity import it via UniVRM 1.0.
+- **Unity Rig & Expression Binding (`Vrm10Instance`):**
+  - Keep `Vrm10Instance`, the Humanoid avatar, and VRM 1.0 SpringBones intact.
+  - Drive `DualMassSystem` procedural upper-torso/hip follow-through, volume-preserving squash-and-stretch, and Mass Lab silhouette scaling on clean visual/additive pivots so they complement (never fight) Animator locomotion—scaling upper-body visual amplitude by `upperTorsoMass` and lower-body visual amplitude by `glutealMass` (keeping Lumi's visual sway minimal by default).
+  - When toggling `V` into first-person mode, hide the character's head/hair renderers cleanly (via first-person culling layer or `ShadowCastingMode.ShadowsOnly`) so shadows remain intact without clipping the camera.
+  - Map the 4 Visual Novel expressions (`Neutral`, `Happy`, `Surprised`, `Annoyed`) to `Vrm10Instance.Runtime.Expression` (`ExpressionKey.Neutral`, `Happy`, `Surprised`, `Angry`) for live 3D Date Scene close-ups and/or bust portraits. Note character-specific restraint: Solana's reactions stay subtle/composed; Kora stays deadpan and unbothered even when `Surprised` or `Annoyed`; Vexa has sharp scowl-to-flustered swings; Lumi shifts from cocky grin to bashful fluster.
+
+---
+
+## 6. ZZZ Art Direction & Visuals (URP)
+- **Toon Shading + `_SpringLoad` Rim:** Use `VRM10/Universal Render Pipeline/MToon10` (for VRM 1.0 characters) and a custom URP 3-band `Point`-filtered cel-shading Shader Graph (for environment/props), with cool hemisphere / warm sun contrast and a Fresnel rim driven per-frame by `_SpringLoad` (or MToon10 parametric rim intensity/color scaled by spring load).
+- **Ink Outlines:** URP `ScriptableRendererFeature` (`RenderObjects` pass using a front-face-culled normal-extrusion material) on an `Outline` layer (or MToon10 URP outlines harmonized with environment outlines).
+- **Silhouettes & Motion:** Drive visible torso/hip follow-through and volume-preserving squash-and-stretch (`y *= (1 + s)`, `x,z *= 1 / sqrt(1 + s)`, with `s = Clamp(verticalOffset * 0.25f, -0.35f, 0.35f)`) directly from spring offsets. Mass Lab sliders (`torso/glute 0.5–2.2`, `stiffness 40–200`, `damping 0.2–1.0`, `feedback 0–0.4`, plus visual-only secondary motion) update silhouettes live.
+
+---
+
+## 7. Scoring, Date Scenes & Verification Hooks
+- **Style Points:** Wall-run `100`, Wall-kick `100`, Pole `150`, Slam-Bounce `250`, Inertia Whip `250`, `+2 m/s` air-strafe gain in one airtime `100`, each second `> 18 m/s` `50`. Three moves within `4 s` adds `200` (`SPEED CHAIN!`). Same wall/pole scores once per `3 s`.
+- **Ranks & Endings:** `S` = 100% style target + under par time (`A` = 70%, `B` = 40%, else `C`). `S` + great choice = **S-Rank Soulmate** (3 hearts); bad choice or `C` = **Wipeout Crash Landing** (1 heart); else **Sunset Canopy Hangout** (2 hearts). Practice mode or modified Mass Lab runs are unranked.
+- **Required `[CliCommand]` Verification Scripts (in `Assets/_JungleMomentum/Scripts/Editor/`):**
+  1. `[CliCommand("verify-physics")]`: Runs identical input sequences through unmodified `1.0`-mass/zero-feedback `KinetaPhysics` vs. reference expectations, plus verifies default flat jump peaks (`~1.2 m` Vexa to `~1.6 m` Lumi) and zero self-accelerating spring drift.
+  2. `[CliCommand("verify-routes")]`: Simulates required gaps and rises for each route's character using the real physics + Dual-Mass step function to guarantee 100% completability.

@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5489484eacff6534da8a4adaa456454a, type: 3}
+  m_Name: Profile_Lumi
+  m_EditorClassIdentifier: Assembly-CSharp::JungleMomentum.Data.CharacterPhysicsProfile
+  characterId: lumi
+  displayName: Lumi
+  archetypeTitle: Acrobat
+  dereConcept: Bokuko College Tomboy
+  distribution: 3
+  routeName: Spire Vine Ascent
+  upperTorsoMass: 0.6
+  glutealMass: 0.6
+  stiffness: 140
+  dampingRatio: 0.7
+  feedbackStrength: 0.1
+  accentColor: {r: 0.83137256, g: 1, b: 0, a: 1}
+  secondaryColor: {r: 0.08627451, g: 0.16078432, b: 0.13333334, a: 1}
