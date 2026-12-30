@@ -252,28 +252,61 @@ namespace JungleMomentum.Player
                 }
             }
 
-            // --- Checkpoints (sequential 1..3) ---
+            // --- Checkpoints (sequential 1..3, with generous high-altitude pole-launch ceiling & skip-recovery) ---
             if (route.checkpoints != null && _nextCheckpointIndex < route.checkpoints.Length)
             {
-                RouteCheckpointData cp = route.checkpoints[_nextCheckpointIndex];
-                if (route.ContainsPoint(in cp, centerPos))
+                int matchedIdx = -1;
+                for (int i = _nextCheckpointIndex; i < route.checkpoints.Length; i++)
+                {
+                    if (ContainsGateWithAirCeiling(in route.checkpoints[i].TriggerCenter, in route.checkpoints[i].TriggerHalfExtents, centerPos, extraTopY: 18f))
+                    {
+                        matchedIdx = i;
+                        break;
+                    }
+                }
+
+                if (matchedIdx >= 0)
                 {
                     int splitMs = ElapsedMs;
-                    _currentSplitsMs[_nextCheckpointIndex] = splitMs;
-                    TriggerSplitFlash(cp.Label, _nextCheckpointIndex, splitMs);
-                    int deltaMs = _lastSplitFlash.HasDelta ? _lastSplitFlash.DeltaMs : 0;
-                    GameplayAudioEvents.RaiseCheckpointReached(route.routeId, _nextCheckpointIndex, splitMs, deltaMs);
-                    _activeSectionName = cp.SectionName;
-                    _nextCheckpointIndex++;
+                    for (int k = _nextCheckpointIndex; k <= matchedIdx; k++)
+                    {
+                        RouteCheckpointData cp = route.checkpoints[k];
+                        _currentSplitsMs[k] = splitMs;
+                        if (k == matchedIdx)
+                        {
+                            TriggerSplitFlash(cp.Label, k, splitMs);
+                            int deltaMs = _lastSplitFlash.HasDelta ? _lastSplitFlash.DeltaMs : 0;
+                            GameplayAudioEvents.RaiseCheckpointReached(route.routeId, k, splitMs, deltaMs);
+                            _activeSectionName = cp.SectionName;
+                        }
+                    }
+                    _nextCheckpointIndex = matchedIdx + 1;
                 }
             }
 
-            // --- Finish Gate (requires all 3 checkpoints cleared) ---
-            bool allCheckpointsDone = route.checkpoints == null || _nextCheckpointIndex >= route.checkpoints.Length;
-            if (allCheckpointsDone && route.ContainsPoint(in route.finishGate, centerPos))
+            // --- Finish Gate (generous upward ceiling so high pole launches never fly over, and auto-credits final CP if skipped) ---
+            bool inFinishGate = ContainsGateWithAirCeiling(in route.finishGate.TriggerCenter, in route.finishGate.TriggerHalfExtents, centerPos, extraTopY: 16f);
+            bool hasClearedMostCheckpoints = route.checkpoints == null || route.checkpoints.Length == 0 || _nextCheckpointIndex >= Mathf.Max(1, route.checkpoints.Length - 1);
+            if (inFinishGate && hasClearedMostCheckpoints)
             {
+                // Auto-credit any final skipped checkpoint split so splits array is always clean
+                if (route.checkpoints != null && _nextCheckpointIndex < route.checkpoints.Length)
+                {
+                    int splitMs = ElapsedMs;
+                    for (int k = _nextCheckpointIndex; k < route.checkpoints.Length; k++)
+                        _currentSplitsMs[k] = splitMs;
+                    _nextCheckpointIndex = route.checkpoints.Length;
+                }
                 CompleteRun();
             }
+        }
+
+        private static bool ContainsGateWithAirCeiling(in Vector3 center, in Vector3 halfExtents, Vector3 point, float extraTopY)
+        {
+            return Mathf.Abs(point.x - center.x) <= halfExtents.x &&
+                   Mathf.Abs(point.z - center.z) <= halfExtents.z &&
+                   point.y >= center.y - halfExtents.y &&
+                   point.y <= center.y + halfExtents.y + extraTopY;
         }
 
         private void CompleteRun()

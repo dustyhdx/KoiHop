@@ -263,15 +263,18 @@ namespace JungleMomentum.Player
                 string pb = rec.bestTimeMs > 0 ? RouteRunManager.FormatTimeMs(rec.bestTimeMs) : "--:--.---";
                 string r = rec.HasCleared ? rec.bestRank : "—";
                 string h = DateSceneHud.FormatHeartsRichText(rec.bestHearts, 3);
-                return $"<color={hex}>{label}</color>  [{r}]  {pb}  {h}";
+                return $"<color={hex}>◈ {label}</color>  <color=#C9B37E>[{r}]</color>  <color=#F2E8CF>{pb}</color>  {h}";
             }
 
             worldBoardSummaryText.text =
-                $"<color=#FFD000>ROMANCE BOARD</color>  <size=78%><color=#FF3B7F>{totalHearts}/12 ♥</color></size>\n" +
-                $"<size=64%>{LineFor("solana", "cascading-temple-chutes", "SOLANA", "#FFD000")}\n" +
-                $"{LineFor("kora", "emerald-canopy-run", "KORA  ", "#00E5FF")}\n" +
-                $"{LineFor("vexa", "sunken-monolith-abyss", "VEXA  ", "#FF2A85")}\n" +
-                $"{LineFor("lumi", "spire-vine-ascent", "LUMI  ", "#D4FF00")}</size>";
+                $"<color=#F4C95D>✦  ROMANCE CHRONICLE  ✦</color>\n" +
+                $"<size=62%><color=#A9D8B8>SANCTUARY HEARTS</color>  <color=#FF5B93>{totalHearts} / 12 ♥</color></size>\n" +
+                $"<size=56%><color=#8C7644>────────────────────</color></size>\n" +
+                $"<size=62%>{LineFor("solana", "cascading-temple-chutes", "SOLANA", "#FFD55A")}\n" +
+                $"{LineFor("kora", "emerald-canopy-run", "KORA  ", "#4FF0FF")}\n" +
+                $"{LineFor("vexa", "sunken-monolith-abyss", "VEXA  ", "#FF66A8")}\n" +
+                $"{LineFor("lumi", "spire-vine-ascent", "LUMI  ", "#D6FF4F")}</size>\n" +
+                $"<size=52%><color=#C9B37E>PRESS [E] OR [TAB] TO INSPECT</color></size>";
         }
     }
 }

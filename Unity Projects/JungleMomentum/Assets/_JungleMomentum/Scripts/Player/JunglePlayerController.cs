@@ -352,15 +352,31 @@ namespace JungleMomentum.Player
 
             _currSimPos = _state.Position;
 
-            // Fire silent, FMOD-ready C# gameplay transition events
+            // Fire silent, FMOD-ready C# gameplay transition events + visual secondary-motion impulses
             if (moveEvents.Jumped)
+            {
                 GameplayAudioEvents.RaiseJumped(_state.Position, HorizontalSpeed);
+                if (visualRig != null)
+                    visualRig.NotifyJumpImpulse(dmEvents.SlamBounceTriggered, dmEvents.SlamBounceStrength);
+            }
             if (moveEvents.Landed)
+            {
                 GameplayAudioEvents.RaiseLanded(_state.Position, moveEvents.ImpactSpeed);
+                if (visualRig != null)
+                    visualRig.NotifyLandImpulse(moveEvents.ImpactSpeed);
+            }
             if (moveEvents.SprintStarted)
+            {
                 GameplayAudioEvents.RaiseSprintStarted(_state.Position);
+                if (visualRig != null)
+                    visualRig.NotifySprintChanged(true);
+            }
             if (moveEvents.SprintStopped)
+            {
                 GameplayAudioEvents.RaiseSprintStopped(_state.Position);
+                if (visualRig != null)
+                    visualRig.NotifySprintChanged(false);
+            }
             if (moveEvents.WallRunStarted)
                 GameplayAudioEvents.RaiseWallRunStarted(_state.Position, _state.WallSide);
             if (moveEvents.WallJumped)
@@ -368,7 +384,15 @@ namespace JungleMomentum.Player
             if (moveEvents.PoleSlingshot)
                 GameplayAudioEvents.RaisePoleLaunched(_state.Position, _state.LastPoleId);
             if (dmEvents.InertiaWhipTriggered)
+            {
                 GameplayAudioEvents.RaiseInertiaWhipped(_state.Position);
+                if (visualRig != null)
+                {
+                    Vector3 r = KinetaPhysics.RightFromYaw(_state.Yaw);
+                    float latSign = Vector3.Dot(_state.Velocity, r) >= 0f ? 1f : -1f;
+                    visualRig.NotifyInertiaWhip(latSign);
+                }
+            }
             if (dmEvents.SlamBounceTriggered)
                 GameplayAudioEvents.RaiseSlamBounced(_state.Position, moveEvents.ImpactSpeed);
 

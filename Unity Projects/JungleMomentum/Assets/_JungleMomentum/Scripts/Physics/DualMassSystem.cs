@@ -62,11 +62,18 @@ namespace JungleMomentum.Physics
         public SpringMassBody UpperBody;
         public SpringMassBody LowerBody;
 
+        // Dedicated 120 Hz visual secondary-motion oscillators (zero velocity feedback -> zero physics drift!)
+        // Scaled directly by UpperTorsoMass / GlutealMass for ZZZ-style bust, torso, hip, skirt & hair rebound.
+        public SpringMassBody SecondaryUpper;
+        public SpringMassBody SecondaryLower;
+
         private Vector3 _prevVelocity;
         private Vector3 _borrowed;
         private bool _wasGrounded;
 
         private float _stopSettleBlend;
+        private float _upperMassNorm;
+        private float _lowerMassNorm;
 
         private float _whipArmTimer;
         private int _whipArmSign;
@@ -85,6 +92,13 @@ namespace JungleMomentum.Physics
         public float LastLateralPull { get; private set; }
         public float LastLowerLateralOffset { get; private set; }
         public float LastLowerLateralVel { get; private set; }
+
+        public Vector3 SecondaryUpperOffset => SecondaryUpper.Offset;
+        public Vector3 SecondaryUpperVel => SecondaryUpper.Vel;
+        public Vector3 SecondaryLowerOffset => SecondaryLower.Offset;
+        public Vector3 SecondaryLowerVel => SecondaryLower.Vel;
+        public float UpperMassNormalized => _upperMassNorm;
+        public float LowerMassNormalized => _lowerMassNorm;
 
         /// <summary>
         /// Normalized 0..1 combined spring load for rim lighting, VFX, and HUD feedback.
@@ -112,6 +126,20 @@ namespace JungleMomentum.Physics
                 Offset = Vector3.zero,
                 Vel = Vector3.zero
             };
+            SecondaryUpper = new SpringMassBody
+            {
+                M = Mathf.Max(0.05f, MassScale * settings.UpperTorsoMass),
+                Offset = Vector3.zero,
+                Vel = Vector3.zero
+            };
+            SecondaryLower = new SpringMassBody
+            {
+                M = Mathf.Max(0.05f, MassScale * settings.GlutealMass),
+                Offset = Vector3.zero,
+                Vel = Vector3.zero
+            };
+            _upperMassNorm = Mathf.Clamp01((settings.UpperTorsoMass - 0.5f) / 1.5f);
+            _lowerMassNorm = Mathf.Clamp01((settings.GlutealMass - 0.5f) / 1.5f);
             _prevVelocity = currentVelocity;
             _borrowed = Vector3.zero;
             _wasGrounded = grounded;
@@ -139,6 +167,10 @@ namespace JungleMomentum.Physics
 
             UpperBody.M = Mathf.Max(0.05f, MassScale * settings.UpperTorsoMass);
             LowerBody.M = Mathf.Max(0.05f, MassScale * settings.GlutealMass);
+            SecondaryUpper.M = UpperBody.M;
+            SecondaryLower.M = LowerBody.M;
+            _upperMassNorm = Mathf.Clamp01((settings.UpperTorsoMass - 0.5f) / 1.5f);
+            _lowerMassNorm = Mathf.Clamp01((settings.GlutealMass - 0.5f) / 1.5f);
 
             // Update technique timers
             _whipCooldown = Mathf.Max(0f, _whipCooldown - dt);
@@ -186,7 +218,7 @@ namespace JungleMomentum.Physics
             _stopSettleBlend = Mathf.Lerp(_stopSettleBlend, targetStopBlend, 1f - Mathf.Exp(-settleRate * dt));
 
             float upperStiffness = settings.Stiffness;
-            float upperDamping = Mathf.Lerp(settings.DampingRatio, Mathf.Max(settings.DampingRatio, 0.85f), _stopSettleBlend * 0.7f);
+            float upperDamping = Mathf.Lerp(settings.DampingRatio, Mathf.Max(settings.DampingRatio, 0.92f), _stopSettleBlend * 0.80f);
 
             float lowerStiffness = settings.Stiffness * Mathf.Lerp(1f, 1.75f, _stopSettleBlend);
             float lowerDamping = Mathf.Lerp(settings.DampingRatio, Mathf.Max(settings.DampingRatio, StopCriticalDampingRatio), _stopSettleBlend);
@@ -353,6 +385,9 @@ namespace JungleMomentum.Physics
 
             _prevStrafeSign = curStrafeSign;
 
+            // --- 120 Hz PROFILE-SCALED ZZZ SECONDARY MOTION OSCILLATORS (Pure visual/SpringBone driver, 0 velocity feedback) ---
+            StepSecondaryOscillators(in state, in moveEvents, in dmEvents, dv, right, subDt, dt);
+
             float curSpeed = KinetaPhysics.HorizontalSpeed(state.Velocity);
             if (curSpeed > state.PeakSpeed)
             {
@@ -362,6 +397,106 @@ namespace JungleMomentum.Physics
             _prevVelocity = state.Velocity;
             _wasGrounded = state.Grounded;
             return dmEvents;
+        }
+
+        private void StepSecondaryOscillators(
+            in PlayerPhysicsState state,
+            in MovementEvents moveEvents,
+            in DualMassEvents dmEvents,
+            Vector3 dv,
+            Vector3 right,
+            float subDt,
+            float dt)
+        {
+            Vector3 forward = KinetaPhysics.ForwardFromYaw(state.Yaw);
+            float uGain = Mathf.Lerp(0.24f, 1.48f, _upperMassNorm);
+            float lGain = Mathf.Lerp(0.22f, 1.50f, _lowerMassNorm);
+
+            // Event-driven velocity impulses (jump takeoff, landings, Slam-Bounce, sprint start/stop, Inertia Whip)
+            Vector3 upperImp = Vector3.zero;
+            Vector3 lowerImp = Vector3.zero;
+
+            if (moveEvents.Jumped)
+            {
+                float mult = dmEvents.SlamBounceTriggered ? (1.45f + 0.55f * dmEvents.SlamBounceStrength) : 1.0f;
+                upperImp += Vector3.down * (3.6f * uGain * mult);
+                lowerImp += Vector3.down * (3.2f * lGain * mult);
+            }
+
+            if (moveEvents.Landed)
+            {
+                float impactNorm = Mathf.Clamp(moveEvents.ImpactSpeed / 12f, 0.35f, 1.85f);
+                float slamBoost = moveEvents.ImpactSpeed >= SlamImpactMinSpeed ? 1.35f : 1.0f;
+                upperImp += Vector3.down * (4.8f * impactNorm * slamBoost * uGain);
+                lowerImp += Vector3.down * (5.4f * impactNorm * slamBoost * lGain);
+            }
+
+            if (moveEvents.SprintStarted)
+            {
+                upperImp += (-forward * 2.4f + Vector3.up * 0.85f) * uGain;
+                lowerImp += (-forward * 2.2f + Vector3.up * 0.60f) * lGain;
+            }
+
+            if (moveEvents.SprintStopped)
+            {
+                upperImp += (forward * 2.2f + Vector3.down * 0.70f) * uGain;
+                lowerImp += (forward * 1.9f + Vector3.down * 0.55f) * lGain;
+            }
+
+            if (dmEvents.InertiaWhipTriggered)
+            {
+                float latSign = Vector3.Dot(state.Velocity, right) >= 0f ? 1f : -1f;
+                upperImp += (-right * latSign * 4.2f + Vector3.up * 1.3f) * uGain;
+                lowerImp += (-right * latSign * 3.8f + Vector3.up * 1.0f) * lGain;
+            }
+
+            SecondaryUpper.Vel += upperImp;
+            SecondaryLower.Vel += lowerImp;
+
+            // Profile-scaled natural frequency & damping:
+            // Heavy mass -> softer spring, livelier elastic rebound; Minimal mass (Lumi) -> high stiffness, tight crisp settle
+            float baseSecUpperStiff = Mathf.Lerp(148f, 54f, _upperMassNorm);
+            float baseSecUpperDamp = Mathf.Lerp(0.76f, 0.26f, _upperMassNorm);
+            float baseSecLowerStiff = Mathf.Lerp(152f, 56f, _lowerMassNorm);
+            float baseSecLowerDamp = Mathf.Lerp(0.78f, 0.28f, _lowerMassNorm);
+
+            // Tight stop-adaptive damping so all secondary motion settles cleanly at idle with zero infinite jitter
+            float secUpperStiff = baseSecUpperStiff * Mathf.Lerp(1f, 1.55f, _stopSettleBlend);
+            float secUpperDamp = Mathf.Lerp(baseSecUpperDamp, Mathf.Max(baseSecUpperDamp, 0.94f), _stopSettleBlend);
+            float secLowerStiff = baseSecLowerStiff * Mathf.Lerp(1f, 1.65f, _stopSettleBlend);
+            float secLowerDamp = Mathf.Lerp(baseSecLowerDamp, Mathf.Max(baseSecLowerDamp, 0.95f), _stopSettleBlend);
+
+            Vector3 secUpperDv = dv * Mathf.Lerp(0.45f, 1.25f, _upperMassNorm);
+            Vector3 secLowerDv = dv * Mathf.Lerp(0.40f, 1.25f, _lowerMassNorm);
+            if (_stopSettleBlend > 0.55f && state.Grounded)
+            {
+                secUpperDv *= (1f - 0.55f * _stopSettleBlend);
+                secLowerDv *= (1f - 0.65f * _stopSettleBlend);
+            }
+
+            Vector3 unusedPush = Vector3.zero;
+            StepBody(ref SecondaryUpper, secUpperDv, secUpperStiff, secUpperDamp, subDt, ref unusedPush);
+            StepBody(ref SecondaryLower, secLowerDv, secLowerStiff, secLowerDamp, subDt, ref unusedPush);
+
+            // Smooth micro-bleed at idle stop so tiny sub-millimeter oscillations vanish cleanly
+            if (_stopSettleBlend > 0.35f && state.Grounded)
+            {
+                float bleed = Mathf.Exp(-9.5f * _stopSettleBlend * dt);
+                SecondaryUpper.Offset *= bleed;
+                SecondaryUpper.Vel *= bleed;
+                SecondaryLower.Offset *= bleed;
+                SecondaryLower.Vel *= bleed;
+                if (SecondaryUpper.Offset.sqrMagnitude < 1e-6f && SecondaryUpper.Vel.sqrMagnitude < 1e-4f)
+                {
+                    SecondaryUpper.Offset = Vector3.zero;
+                    SecondaryUpper.Vel = Vector3.zero;
+                }
+                if (SecondaryLower.Offset.sqrMagnitude < 1e-6f && SecondaryLower.Vel.sqrMagnitude < 1e-4f)
+                {
+                    SecondaryLower.Offset = Vector3.zero;
+                    SecondaryLower.Vel = Vector3.zero;
+                }
+            }
         }
 
         private static void StepBody(

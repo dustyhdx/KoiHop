@@ -22,6 +22,10 @@ namespace JungleMomentum.Player
         public abstract void SetFirstPersonHeadHidden(bool hidden);
         public abstract void TriggerSlamShockwave(Vector3 worldPos, Color accentColor);
         public virtual void NotifySlamImpact(float impactSpeed) { }
+        public virtual void NotifyJumpImpulse(bool isSlamBounce, float slamStrength) { }
+        public virtual void NotifyLandImpulse(float impactSpeed) { }
+        public virtual void NotifySprintChanged(bool sprintStarted) { }
+        public virtual void NotifyInertiaWhip(float lateralSign) { }
         public abstract void UpdateRig(
             in PlayerPhysicsState state,
             DualMassSystem dualMass,

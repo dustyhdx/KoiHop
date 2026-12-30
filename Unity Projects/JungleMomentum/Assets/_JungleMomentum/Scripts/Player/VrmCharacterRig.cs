@@ -1,6 +1,9 @@
 using System.Collections.Generic;
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UniGLTF.SpringBoneJobs;
+using UniGLTF.SpringBoneJobs.Blittables;
 using UniVRM10;
 using JungleMomentum.Data;
 using JungleMomentum.Physics;
@@ -179,11 +182,35 @@ namespace JungleMomentum.Player
         private Vector3 _latestUpperLocal;
         private Vector3 _latestLowerLocal;
         private Vector3 _latestLowerVelLocal;
+        private Vector3 _latestSecUpperLocal;
+        private Vector3 _latestSecLowerLocal;
+        private Vector3 _upperEventKick;
+        private Vector3 _lowerEventKick;
+        private float _whipEventKick;
         private float _latestSpringLoad;
         private float _latestSpeed;
         private float _latestSquashScaleY = 1f;
 
+        private struct TrackedSpringJoint
+        {
+            public Transform Transform;
+            public float BaseStiffness;
+            public float BaseDrag;
+            public float BaseGravity;
+            public float Radius;
+            public float SideSign;     // -1 left, +1 right, 0 center
+            public float JointFactor;  // 0 root -> 1 tip
+            public float ConeLimitRad; // > 0 enables Cone angle limit
+            public quaternion LimitOffset;
+        }
+
+        private readonly List<TrackedSpringJoint> _bustJoints = new List<TrackedSpringJoint>();
+        private readonly List<TrackedSpringJoint> _skirtJoints = new List<TrackedSpringJoint>();
+        private readonly List<TrackedSpringJoint> _hairJoints = new List<TrackedSpringJoint>();
+        private readonly List<TrackedSpringJoint> _clothJoints = new List<TrackedSpringJoint>();
+
         private readonly List<Material> _mtoonMaterials = new List<Material>();
+        private readonly List<Material> _poiyomiMaterials = new List<Material>();
         private MaterialPropertyBlock _shockBlock;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -192,6 +219,10 @@ namespace JungleMomentum.Player
         private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
         private static readonly int RimFresnelPowerId = Shader.PropertyToID("_RimFresnelPower");
         private static readonly int RimLiftId = Shader.PropertyToID("_RimLift");
+        private static readonly int PoiRimLightColorId = Shader.PropertyToID("_RimLightColor");
+        private static readonly int PoiRimStrengthId = Shader.PropertyToID("_RimStrength");
+        private static readonly int PoiRimWidthId = Shader.PropertyToID("_RimWidth");
+        private static readonly int PoiRimBrightnessId = Shader.PropertyToID("_RimBrightness");
 
         public Transform HeadBone => _head;
         public Transform YawRoot => yawRoot;
@@ -252,6 +283,8 @@ namespace JungleMomentum.Player
             _modelYawDeg = initialYawDeg;
             _prevModelYawDeg = initialYawDeg;
             CacheBonesAndMaterials();
+            if (_springBonesConfigured)
+                RefreshTrackedSpringJointProfile();
         }
 
         public void SetDateScenePose(bool active)
@@ -300,6 +333,51 @@ namespace JungleMomentum.Player
             _slamImpactBlend = 1f;
             _slamSquashImpulse = Mathf.Clamp(impactSpeed / 18f, 0.55f, 1.0f);
             _reboundStretchPulse = 0f;
+
+            float uNorm = _profile != null ? Mathf.Clamp01((_profile.upperTorsoMass - 0.5f) / 1.5f) : 0.5f;
+            float lNorm = _profile != null ? Mathf.Clamp01((_profile.glutealMass - 0.5f) / 1.5f) : 0.5f;
+            float impactScale = Mathf.Clamp(impactSpeed / 14f, 0.65f, 1.55f);
+            _upperEventKick += Vector3.down * (1.15f * impactScale * Mathf.Lerp(0.25f, 1.45f, uNorm));
+            _lowerEventKick += Vector3.down * (1.25f * impactScale * Mathf.Lerp(0.25f, 1.50f, lNorm));
+        }
+
+        public override void NotifyJumpImpulse(bool isSlamBounce, float slamStrength)
+        {
+            float uNorm = _profile != null ? Mathf.Clamp01((_profile.upperTorsoMass - 0.5f) / 1.5f) : 0.5f;
+            float lNorm = _profile != null ? Mathf.Clamp01((_profile.glutealMass - 0.5f) / 1.5f) : 0.5f;
+            float boost = isSlamBounce ? (1.45f + 0.55f * slamStrength) : 1.0f;
+            _upperEventKick += Vector3.down * (0.95f * boost * Mathf.Lerp(0.22f, 1.45f, uNorm));
+            _lowerEventKick += Vector3.down * (0.85f * boost * Mathf.Lerp(0.22f, 1.45f, lNorm));
+            if (isSlamBounce)
+                _reboundStretchPulse = Mathf.Max(_reboundStretchPulse, 0.16f);
+        }
+
+        public override void NotifyLandImpulse(float impactSpeed)
+        {
+            float uNorm = _profile != null ? Mathf.Clamp01((_profile.upperTorsoMass - 0.5f) / 1.5f) : 0.5f;
+            float lNorm = _profile != null ? Mathf.Clamp01((_profile.glutealMass - 0.5f) / 1.5f) : 0.5f;
+            float imp = Mathf.Clamp(impactSpeed / 13f, 0.35f, 1.45f);
+            _upperEventKick += Vector3.down * (0.90f * imp * Mathf.Lerp(0.22f, 1.40f, uNorm));
+            _lowerEventKick += Vector3.down * (0.95f * imp * Mathf.Lerp(0.22f, 1.45f, lNorm));
+        }
+
+        public override void NotifySprintChanged(bool sprintStarted)
+        {
+            float uNorm = _profile != null ? Mathf.Clamp01((_profile.upperTorsoMass - 0.5f) / 1.5f) : 0.5f;
+            float lNorm = _profile != null ? Mathf.Clamp01((_profile.glutealMass - 0.5f) / 1.5f) : 0.5f;
+            float dirZ = sprintStarted ? -0.75f : 0.70f;
+            float dirY = sprintStarted ? 0.35f : -0.35f;
+            _upperEventKick += new Vector3(0f, dirY, dirZ) * Mathf.Lerp(0.20f, 1.35f, uNorm);
+            _lowerEventKick += new Vector3(0f, dirY * 0.8f, dirZ * 0.9f) * Mathf.Lerp(0.20f, 1.35f, lNorm);
+        }
+
+        public override void NotifyInertiaWhip(float lateralSign)
+        {
+            float uNorm = _profile != null ? Mathf.Clamp01((_profile.upperTorsoMass - 0.5f) / 1.5f) : 0.5f;
+            float lNorm = _profile != null ? Mathf.Clamp01((_profile.glutealMass - 0.5f) / 1.5f) : 0.5f;
+            _whipEventKick = Mathf.Clamp(-lateralSign * 1.25f, -1.5f, 1.5f);
+            _upperEventKick += new Vector3(-lateralSign * 1.20f, 0.45f, 0f) * Mathf.Lerp(0.25f, 1.45f, uNorm);
+            _lowerEventKick += new Vector3(-lateralSign * 1.05f, 0.35f, 0f) * Mathf.Lerp(0.25f, 1.45f, lNorm);
         }
 
         public override void TriggerSlamShockwave(Vector3 worldPos, Color accentColor)
@@ -493,7 +571,17 @@ namespace JungleMomentum.Player
             _latestUpperLocal = dualMass != null ? invHeadingRot * dualMass.UpperBody.Offset : Vector3.zero;
             _latestLowerLocal = dualMass != null ? invHeadingRot * dualMass.LowerBody.Offset : Vector3.zero;
             _latestLowerVelLocal = dualMass != null ? invHeadingRot * dualMass.LowerBody.Vel : Vector3.zero;
+            _latestSecUpperLocal = dualMass != null ? invHeadingRot * dualMass.SecondaryUpperOffset : Vector3.zero;
+            _latestSecLowerLocal = dualMass != null ? invHeadingRot * dualMass.SecondaryLowerOffset : Vector3.zero;
             _latestSpringLoad = dualMass != null ? dualMass.SpringLoad : 0f;
+
+            // Smooth exponential decay on event-driven secondary impulse kicks (extra fast settle at idle)
+            float kickDecay = 1f - Mathf.Exp(-Mathf.Lerp(9.5f, 18.0f, _stopSettleBlend) * dt);
+            _upperEventKick = Vector3.Lerp(_upperEventKick, Vector3.zero, kickDecay);
+            _lowerEventKick = Vector3.Lerp(_lowerEventKick, Vector3.zero, kickDecay);
+            _whipEventKick = Mathf.Lerp(_whipEventKick, 0f, kickDecay);
+            if (_upperEventKick.sqrMagnitude < 1e-5f) _upperEventKick = Vector3.zero;
+            if (_lowerEventKick.sqrMagnitude < 1e-5f) _lowerEventKick = Vector3.zero;
 
             // 5. MToon10 Fresnel rim feedback driven by _SpringLoad
             UpdateMToonRim(_latestSpringLoad, profile != null ? profile.accentColor : new Color(1f, 0.82f, 0f, 1f));
@@ -557,7 +645,9 @@ namespace JungleMomentum.Player
 
             // --- HIPS ---
             float crouchDrop = _crouchBlend * 0.24f + _landingCompressBlend * 0.11f;
-            float springDropY = _latestLowerLocal.y * (0.045f + 0.045f * gluteMass) * visualScale;
+            float gluteNorm = Mathf.Clamp01((gluteMass - 0.5f) / 1.5f);
+            float secLowerBounceY = Mathf.Clamp((_latestSecLowerLocal.y * 0.032f + _lowerEventKick.y * 0.012f) * Mathf.Lerp(0.18f, 1.0f, gluteNorm), -0.028f, 0.028f) * (1f - _stopSettleBlend * 0.75f);
+            float springDropY = _latestLowerLocal.y * (0.045f + 0.045f * gluteMass) * visualScale + secLowerBounceY;
             float standRunHipsY = Mathf.Max(_hipsBindPos.y * 0.56f, _hipsBindPos.y - crouchDrop + strideBob + springDropY + lowerSwingAbs * 0.008f);
             // Seated glutes-on-ground Ground Slide (C) hip height (scales slightly with gluteMass so glutes rest directly on y = 0)
             float seatedSlideHipsY = Mathf.Lerp(0.085f, 0.115f, Mathf.Clamp01((gluteMass - 0.6f) / 1.4f));
@@ -635,10 +725,15 @@ namespace JungleMomentum.Player
                 jumpCounterTwist * 0.65f + chestCounterYaw,
                 chestCounterRoll + topHeavyRoll * 0.5f);
 
+            // Subtle profile-scaled upper-chest secondary rebound (excites bust SpringBones organically without stiffness)
+            float upperNorm = Mathf.Clamp01((upperMass - 0.5f) / 1.5f);
+            float secUpperPitch = Mathf.Clamp((_latestSecUpperLocal.z * 7.5f - _latestSecUpperLocal.y * 5.0f + _upperEventKick.z * 2.5f) * Mathf.Lerp(0.15f, 1.0f, upperNorm), -5.5f, 5.5f) * (1f - _stopSettleBlend * 0.8f);
+            float secUpperRoll = Mathf.Clamp((-_latestSecUpperLocal.x * 6.5f + _upperEventKick.x * 2.0f) * Mathf.Lerp(0.15f, 1.0f, upperNorm), -4.5f, 4.5f) * (1f - _stopSettleBlend * 0.8f);
+
             Quaternion desiredUpperChestRot = _upperChestBindRot * Quaternion.Euler(
-                upperChestPitch,
+                upperChestPitch + secUpperPitch,
                 jumpCounterTwist * 0.35f + upperChestCounterYaw,
-                upperChestCounterRoll);
+                upperChestCounterRoll + secUpperRoll);
 
             // Counter-pitch neck & head so eyes stay level during both Slam-Bounce deep squat (forward lean) and seated Ground Slide (back lean)
             float lookPitch = _isDatePoseMode ? 0f : Mathf.Clamp(-_latestState.Pitch * Mathf.Rad2Deg * 0.35f, -25f, 25f);
@@ -996,6 +1091,9 @@ namespace JungleMomentum.Player
             // --- MULTI-SEGMENT DRAPED VEIL & TAIL CLOTH SWAY ---
             UpdateVeilClothChain(dt);
             UpdateTailClothChain(dt);
+
+            // --- PROFILE-SCALED ZZZ DYNAMIC SPRINGBONE JIGGLE, EVENT IMPULSES & STOP-ADAPTIVE DAMPING ---
+            UpdateDynamicSpringBones(runFactor, swing);
         }
 
         private void UpdateFingerPoses(float dt, float idleBreath, float deepSquatW)
@@ -1062,7 +1160,36 @@ namespace JungleMomentum.Player
             if (!_springBonesConfigured)
             {
                 _springBonesConfigured = true;
+                _bustJoints.Clear();
+                _skirtJoints.Clear();
+                _hairJoints.Clear();
+                _clothJoints.Clear();
+
+                float upperMass = _profile != null ? _profile.upperTorsoMass : 1.0f;
+                float gluteMass = _profile != null ? _profile.glutealMass : 1.0f;
+                float upperNorm = Mathf.Clamp01((upperMass - 0.5f) / 1.5f);
+                float gluteNorm = Mathf.Clamp01((gluteMass - 0.5f) / 1.5f);
+
                 var skirtColliderGroups = new List<VRM10SpringBoneColliderGroup>();
+                VRM10SpringBoneColliderGroup chestAntiClipGroup = null;
+
+                // 0. UpperChest anti-clipping collider group for Bust SpringBones (prevents inward torso/clothing clipping!)
+                Transform chestHost = _upperChest != null ? _upperChest : _chest;
+                if (chestHost != null)
+                {
+                    chestAntiClipGroup = chestHost.gameObject.AddComponent<VRM10SpringBoneColliderGroup>();
+                    chestAntiClipGroup.Name = "BustAntiClipChestColliders";
+                    // Seated strictly behind the anterior ribcage plane so bust joints NEVER collide at rest,
+                    // while still blocking inward collapse into the torso/clothing on heavy Slam-Bounce impacts.
+                    chestAntiClipGroup.Colliders = new List<VRM10SpringBoneCollider>
+                    {
+                        AddSphereCollider(chestHost, new Vector3(0f, -0.022f, -0.036f), 0.068f),
+                        AddSphereCollider(chestHost, new Vector3(-0.050f, -0.028f, -0.034f), 0.042f),
+                        AddSphereCollider(chestHost, new Vector3(0.050f, -0.028f, -0.034f), 0.042f)
+                    };
+                    if (!vrmInstance.SpringBone.ColliderGroups.Contains(chestAntiClipGroup))
+                        vrmInstance.SpringBone.ColliderGroups.Add(chestAntiClipGroup);
+                }
 
                 // 1. Pelvis & rear-offset glute colliders on Hips (derived from actual UpperLeg positions)
                 if (_hips != null)
@@ -1125,12 +1252,20 @@ namespace JungleMomentum.Player
                 {
                     if (spring == null || spring.Joints == null || spring.Joints.Count == 0) continue;
 
+                    bool isBust = spring.Name != null && (spring.Name.IndexOf("Bust", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                                          spring.Name.IndexOf("Breast", System.StringComparison.OrdinalIgnoreCase) >= 0);
                     bool isSkirt = false;
                     bool isHair = spring.Name != null && spring.Name.IndexOf("Hair", System.StringComparison.OrdinalIgnoreCase) >= 0;
                     for (int i = 0; i < spring.Joints.Count; i++)
                     {
                         var j = spring.Joints[i];
                         if (j == null) continue;
+                        if (j.name.IndexOf("Bust", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            j.name.IndexOf("Breast", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            isBust = true;
+                            break;
+                        }
                         if (j.name.IndexOf("Skirt", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
                             j.name.IndexOf("Coat", System.StringComparison.OrdinalIgnoreCase) >= 0)
                         {
@@ -1141,6 +1276,65 @@ namespace JungleMomentum.Player
                             isHair = true;
                     }
 
+                    // --- A) BUST SPRINGBONES (J_Sec_L_Bust1/2, J_Sec_R_Bust1/2): Profile-scaled from TorsoMass! ---
+                    // Kora (1.9): pronounced lively bounce | Vexa (1.8): expressive high-energy bounce |
+                    // Solana (0.7): controlled upper | Lumi (0.6): tight sporty minimal overshoot
+                    if (isBust)
+                    {
+                        if (chestAntiClipGroup != null && !spring.ColliderGroups.Contains(chestAntiClipGroup))
+                            spring.ColliderGroups.Add(chestAntiClipGroup);
+
+                        float sideSign = 0f;
+                        string rName = spring.Joints[0] != null ? spring.Joints[0].name : string.Empty;
+                        if (rName.IndexOf("_L_", System.StringComparison.OrdinalIgnoreCase) >= 0) sideSign = -1f;
+                        else if (rName.IndexOf("_R_", System.StringComparison.OrdinalIgnoreCase) >= 0) sideSign = 1f;
+
+                        float rootStiff = Mathf.Lerp(1.55f, 0.40f, upperNorm);
+                        float midStiff = Mathf.Lerp(1.38f, 0.30f, upperNorm);
+                        float baseDrag = Mathf.Lerp(0.76f, 0.23f, upperNorm);
+                        float baseGrav = Mathf.Lerp(0.02f, 0.14f, upperNorm);
+                        float coneDeg = Mathf.Lerp(7.5f, 22.0f, upperNorm);
+
+                        int activeCount = Mathf.Max(1, spring.Joints.Count - 1);
+                        for (int i = 0; i < spring.Joints.Count; i++)
+                        {
+                            VRM10SpringBoneJoint j = spring.Joints[i];
+                            if (j == null) continue;
+                            bool isEnd = i == spring.Joints.Count - 1 && j.name.EndsWith("_end");
+                            float jf = activeCount > 1 ? Mathf.Clamp01((float)i / (activeCount - 1)) : 0f;
+                            float stiff = isEnd ? 1.0f : Mathf.Lerp(rootStiff, midStiff, jf);
+                            float drag = isEnd ? 0.50f : Mathf.Clamp(baseDrag - jf * 0.02f, 0.18f, 0.85f);
+                            float grav = isEnd ? 0f : baseGrav * (1f + jf * 0.15f);
+                            float coneRad = isEnd ? 0f : coneDeg * Mathf.Deg2Rad;
+
+                            j.m_stiffnessForce = stiff;
+                            j.m_dragForce = drag;
+                            j.m_gravityPower = grav;
+                            j.m_gravityDir = Vector3.down;
+                            j.m_anglelimitType = isEnd ? AnglelimitTypes.None : AnglelimitTypes.Cone;
+                            j.m_pitch = coneRad;
+                            j.m_yaw = coneRad;
+
+                            if (!isEnd)
+                            {
+                                _bustJoints.Add(new TrackedSpringJoint
+                                {
+                                    Transform = j.transform,
+                                    BaseStiffness = stiff,
+                                    BaseDrag = drag,
+                                    BaseGravity = grav,
+                                    Radius = j.m_jointRadius,
+                                    SideSign = sideSign,
+                                    JointFactor = jf,
+                                    ConeLimitRad = coneRad,
+                                    LimitOffset = j.m_limitSpaceOffset
+                                });
+                            }
+                        }
+                        continue;
+                    }
+
+                    // --- B) HAIR SPRINGBONES: Profile-scaled lively flow + clean stop settle ---
                     if (isHair && !isSkirt)
                     {
                         bool isRearHair = false;
@@ -1153,30 +1347,79 @@ namespace JungleMomentum.Player
                             isRearHair = zFirst < -0.02f || zLast < -0.04f;
                         }
 
+                        float hairEnergy = Mathf.Max(upperNorm, gluteNorm);
                         for (int i = 0; i < spring.Joints.Count; i++)
                         {
                             VRM10SpringBoneJoint j = spring.Joints[i];
                             if (j == null) continue;
+                            bool isEnd = i == spring.Joints.Count - 1 && j.name.EndsWith("_end");
                             if (isRearHair)
                             {
-                                j.m_stiffnessForce = Mathf.Max(j.m_stiffnessForce, 2.45f);
-                                j.m_dragForce = Mathf.Max(j.m_dragForce, 0.80f);
-                                j.m_gravityPower = Mathf.Max(j.m_gravityPower, 0.55f);
+                                j.m_stiffnessForce = Mathf.Lerp(2.35f, 1.55f, hairEnergy);
+                                j.m_dragForce = Mathf.Lerp(0.76f, 0.56f, hairEnergy);
+                                j.m_gravityPower = Mathf.Lerp(0.45f, 0.62f, hairEnergy);
                                 j.m_gravityDir = Vector3.down;
                             }
                             else
                             {
-                                j.m_stiffnessForce = Mathf.Max(j.m_stiffnessForce, 1.15f);
-                                j.m_dragForce = Mathf.Max(j.m_dragForce, 0.62f);
-                                j.m_gravityPower = Mathf.Max(j.m_gravityPower, 0.35f);
+                                j.m_stiffnessForce = Mathf.Lerp(1.35f, 0.95f, hairEnergy);
+                                j.m_dragForce = Mathf.Lerp(0.64f, 0.46f, hairEnergy);
+                                j.m_gravityPower = Mathf.Lerp(0.28f, 0.42f, hairEnergy);
                                 j.m_gravityDir = Vector3.down;
+                            }
+
+                            if (!isEnd)
+                            {
+                                _hairJoints.Add(new TrackedSpringJoint
+                                {
+                                    Transform = j.transform,
+                                    BaseStiffness = j.m_stiffnessForce,
+                                    BaseDrag = j.m_dragForce,
+                                    BaseGravity = j.m_gravityPower,
+                                    Radius = j.m_jointRadius,
+                                    SideSign = 0f,
+                                    JointFactor = spring.Joints.Count > 1 ? (float)i / (spring.Joints.Count - 1) : 0f,
+                                    ConeLimitRad = 0f,
+                                    LimitOffset = j.m_limitSpaceOffset
+                                });
                             }
                         }
                         continue;
                     }
 
-                    if (!isSkirt) continue;
+                    // --- C) OTHER CLOTHING (Vexa sleeves, hood, hood strings): Crisp balanced flow ---
+                    if (!isSkirt)
+                    {
+                        float clothEnergy = Mathf.Max(upperNorm, gluteNorm);
+                        for (int i = 0; i < spring.Joints.Count; i++)
+                        {
+                            VRM10SpringBoneJoint j = spring.Joints[i];
+                            if (j == null) continue;
+                            bool isEnd = i == spring.Joints.Count - 1 && j.name.EndsWith("_end");
+                            j.m_stiffnessForce = Mathf.Lerp(0.95f, 0.45f, clothEnergy);
+                            j.m_dragForce = Mathf.Lerp(0.76f, 0.56f, clothEnergy);
+                            j.m_gravityPower = Mathf.Lerp(0.35f, 0.55f, clothEnergy);
+                            j.m_gravityDir = Vector3.down;
+                            if (!isEnd)
+                            {
+                                _clothJoints.Add(new TrackedSpringJoint
+                                {
+                                    Transform = j.transform,
+                                    BaseStiffness = j.m_stiffnessForce,
+                                    BaseDrag = j.m_dragForce,
+                                    BaseGravity = j.m_gravityPower,
+                                    Radius = j.m_jointRadius,
+                                    SideSign = 0f,
+                                    JointFactor = spring.Joints.Count > 1 ? (float)i / (spring.Joints.Count - 1) : 0f,
+                                    ConeLimitRad = 0f,
+                                    LimitOffset = j.m_limitSpaceOffset
+                                });
+                            }
+                        }
+                        continue;
+                    }
 
+                    // --- D) SKIRT / COAT-SKIRT SPRINGBONES: Profile-scaled from GluteMass! ---
                     // Detect VRoid long-coat ankle-height CoatSkirt chains (y < -0.35 in Hips space) vs real waist skirt chains
                     VRM10SpringBoneJoint rootJoint = spring.Joints[0];
                     bool isAnkleCoatTail = rootJoint != null && _hips != null &&
@@ -1190,22 +1433,37 @@ namespace JungleMomentum.Player
                         continue;
                     }
 
-                    // Normal waist-level skirt springs on other characters (higher drag + softer impulse for smooth lateral flow)
+                    // Normal waist-level skirt springs (higher gluteMass -> weightier bounce; lower -> crisp sporty restraint)
                     if (rootJoint != null && _hips != null && rootJoint.transform.parent != _hips)
                         rootJoint.transform.SetParent(_hips, true);
 
-                    bool isMinimal = _profile != null && _profile.distribution == PhysicsDistributionType.Minimal;
                     for (int i = 0; i < spring.Joints.Count; i++)
                     {
                         VRM10SpringBoneJoint j = spring.Joints[i];
                         if (j == null) continue;
-                        j.m_stiffnessForce = isMinimal
-                            ? (i == 0 ? 0.55f : (i == 1 ? 0.40f : 0.30f))
-                            : (i == 0 ? 0.24f : (i == 1 ? 0.14f : 0.08f));
-                        j.m_dragForce = isMinimal ? 0.80f : 0.72f;
-                        j.m_gravityPower = isMinimal ? 0.85f : 1.08f;
+                        bool isEnd = i == spring.Joints.Count - 1 && j.name.EndsWith("_end");
+                        float jf = spring.Joints.Count > 1 ? (float)i / (spring.Joints.Count - 1) : 0f;
+                        j.m_stiffnessForce = Mathf.Lerp(Mathf.Lerp(0.62f, 0.22f, gluteNorm), Mathf.Lerp(0.42f, 0.08f, gluteNorm), jf);
+                        j.m_dragForce = Mathf.Lerp(0.82f, 0.64f, gluteNorm);
+                        j.m_gravityPower = Mathf.Lerp(0.85f, 1.10f, gluteNorm);
                         j.m_gravityDir = Vector3.down;
                         j.m_jointRadius = 0.028f;
+
+                        if (!isEnd)
+                        {
+                            _skirtJoints.Add(new TrackedSpringJoint
+                            {
+                                Transform = j.transform,
+                                BaseStiffness = j.m_stiffnessForce,
+                                BaseDrag = j.m_dragForce,
+                                BaseGravity = j.m_gravityPower,
+                                Radius = j.m_jointRadius,
+                                SideSign = 0f,
+                                JointFactor = jf,
+                                ConeLimitRad = 0f,
+                                LimitOffset = j.m_limitSpaceOffset
+                            });
+                        }
                     }
 
                     spring.ColliderGroups.Clear();
@@ -1343,6 +1601,10 @@ namespace JungleMomentum.Player
                     spring.ColliderGroups.Add(cg);
                 vrmInstance.SpringBone.Springs.Add(spring);
 
+                _skirtJoints.Add(new TrackedSpringJoint { Transform = j0Go.transform, BaseStiffness = sj0.m_stiffnessForce, BaseDrag = sj0.m_dragForce, BaseGravity = sj0.m_gravityPower, Radius = sj0.m_jointRadius, JointFactor = 0.0f });
+                _skirtJoints.Add(new TrackedSpringJoint { Transform = j1Go.transform, BaseStiffness = sj1.m_stiffnessForce, BaseDrag = sj1.m_dragForce, BaseGravity = sj1.m_gravityPower, Radius = sj1.m_jointRadius, JointFactor = 0.5f });
+                _skirtJoints.Add(new TrackedSpringJoint { Transform = j2Go.transform, BaseStiffness = sj2.m_stiffnessForce, BaseDrag = sj2.m_dragForce, BaseGravity = sj2.m_gravityPower, Radius = sj2.m_jointRadius, JointFactor = 1.0f });
+
                 chainJoint0Idx[c] = newBones.Count;
                 newBones.Add(j0Go.transform);
                 newBindposes.Add(j0Go.transform.worldToLocalMatrix * bodySmr.transform.localToWorldMatrix);
@@ -1425,6 +1687,165 @@ namespace JungleMomentum.Player
             _runtimeSkirtBodyMesh.bindposes = newBindposes.ToArray();
             bodySmr.bones = newBones.ToArray();
             bodySmr.sharedMesh = _runtimeSkirtBodyMesh;
+        }
+
+        private void RefreshTrackedSpringJointProfile()
+        {
+            float upperMass = _profile != null ? _profile.upperTorsoMass : 1.0f;
+            float gluteMass = _profile != null ? _profile.glutealMass : 1.0f;
+            float upperNorm = Mathf.Clamp01((upperMass - 0.5f) / 1.5f);
+            float gluteNorm = Mathf.Clamp01((gluteMass - 0.5f) / 1.5f);
+
+            float rootStiff = Mathf.Lerp(1.55f, 0.40f, upperNorm);
+            float midStiff = Mathf.Lerp(1.38f, 0.30f, upperNorm);
+            float baseDrag = Mathf.Lerp(0.76f, 0.23f, upperNorm);
+            float baseGrav = Mathf.Lerp(0.02f, 0.14f, upperNorm);
+            float coneRad = Mathf.Lerp(7.5f, 22.0f, upperNorm) * Mathf.Deg2Rad;
+
+            for (int i = 0; i < _bustJoints.Count; i++)
+            {
+                TrackedSpringJoint j = _bustJoints[i];
+                j.BaseStiffness = Mathf.Lerp(rootStiff, midStiff, j.JointFactor);
+                j.BaseDrag = Mathf.Clamp(baseDrag - j.JointFactor * 0.02f, 0.18f, 0.85f);
+                j.BaseGravity = baseGrav * (1f + j.JointFactor * 0.15f);
+                j.ConeLimitRad = coneRad;
+                _bustJoints[i] = j;
+            }
+
+            float skirtStiffRoot = Mathf.Lerp(0.46f, 0.22f, gluteNorm);
+            float skirtStiffMid = Mathf.Lerp(0.30f, 0.13f, gluteNorm);
+            float skirtDrag = Mathf.Lerp(0.76f, 0.56f, gluteNorm);
+            float skirtGrav = Mathf.Lerp(0.95f, 1.18f, gluteNorm);
+
+            for (int i = 0; i < _skirtJoints.Count; i++)
+            {
+                TrackedSpringJoint j = _skirtJoints[i];
+                j.BaseStiffness = Mathf.Lerp(skirtStiffRoot, skirtStiffMid, j.JointFactor);
+                j.BaseDrag = skirtDrag;
+                j.BaseGravity = skirtGrav;
+                _skirtJoints[i] = j;
+            }
+        }
+
+        private void UpdateDynamicSpringBones(float runFactor, float swing)
+        {
+            if (!_springBoneReconstructed || vrmInstance == null || vrmInstance.Runtime == null || vrmInstance.Runtime.SpringBone == null)
+                return;
+
+            var sbRuntime = vrmInstance.Runtime.SpringBone;
+            float upperMass = _profile != null ? _profile.upperTorsoMass : 1.0f;
+            float gluteMass = _profile != null ? _profile.glutealMass : 1.0f;
+            float upperNorm = Mathf.Clamp01((upperMass - 0.5f) / 1.5f);
+            float gluteNorm = Mathf.Clamp01((gluteMass - 0.5f) / 1.5f);
+
+            // Stop-adaptive settle factor: smoothly ramps drag/stiffness up when idle so all secondary bones rest with 0 jitter
+            float idleSettle = _isDatePoseMode ? 1f : _stopSettleBlend;
+            float motionActive = 1f - idleSettle * 0.92f;
+            Quaternion headingRot = yawRoot != null ? yawRoot.rotation : Quaternion.Euler(0f, _modelYawDeg, 0f);
+
+            // 1. Live Bust SpringBone jiggle & event rebound (J_Sec_L_Bust1/2, J_Sec_R_Bust1/2)
+            //    Combines 120 Hz SecondaryUpper oscillator + event impulses + rhythmic stride vertical/anti-phase bounce
+            float strideBounceY = -Mathf.Cos(_stridePhase * 2f) * runFactor * (0.28f + 0.62f * _sprintBlend);
+            float strideRollLat = swing * runFactor * (0.18f + 0.25f * _sprintBlend);
+            float upperAmp = Mathf.Lerp(0.14f, 1.35f, upperNorm) * motionActive;
+
+            Vector3 localBustDrive = new Vector3(
+                (_latestSecUpperLocal.x * 1.15f + _upperEventKick.x * 0.55f + strideRollLat) * upperAmp,
+                (_latestSecUpperLocal.y * 1.45f + _upperEventKick.y * 0.65f + strideBounceY * 0.55f) * upperAmp,
+                (_latestSecUpperLocal.z * 0.85f + _upperEventKick.z * 0.45f) * upperAmp);
+            localBustDrive = Vector3.ClampMagnitude(localBustDrive, 1.55f);
+
+            for (int i = 0; i < _bustJoints.Count; i++)
+            {
+                TrackedSpringJoint j = _bustJoints[i];
+                if (j.Transform == null) continue;
+
+                // Subtle anti-phase L/R micro-bounce during sprints & whips for unmistakable ZZZ liveliness
+                Vector3 perSideLocal = localBustDrive;
+                perSideLocal.y += j.SideSign * strideRollLat * 0.26f * upperAmp;
+                Vector3 worldForce = Vector3.down * j.BaseGravity + (headingRot * perSideLocal) * (1f + j.JointFactor * 0.22f);
+
+                float power = worldForce.magnitude;
+                Vector3 dir = power > 1e-4f ? (worldForce / power) : Vector3.down;
+                power = Mathf.Clamp(power, 0f, 1.65f);
+
+                // Stop-adaptive stiffness & drag ramp -> crisp zero-jitter idle settle, lively motion rebound
+                float liveStiff = j.BaseStiffness * Mathf.Lerp(1f, 1.55f, idleSettle);
+                float liveDrag = Mathf.Lerp(j.BaseDrag, Mathf.Max(j.BaseDrag, 0.94f), idleSettle);
+
+                sbRuntime.SetJointLevel(j.Transform, new BlittableJointMutable(
+                    stiffnessForce: liveStiff,
+                    gravityPower: power,
+                    gravityDir: new float3(dir.x, dir.y, dir.z),
+                    dragForce: liveDrag,
+                    radius: j.Radius,
+                    angleLimitType: j.ConeLimitRad > 0f ? (float)AnglelimitTypes.Cone : 0f,
+                    angleLimit1: j.ConeLimitRad,
+                    angleLimit2: j.ConeLimitRad,
+                    angleLimitOffset: j.LimitOffset));
+            }
+
+            // 2. Skirt & lower-body clothing bounce + stop-adaptive settle
+            float lowerAmp = Mathf.Lerp(0.15f, 1.15f, gluteNorm) * motionActive;
+            float skirtBounceY = Mathf.Clamp((_latestSecLowerLocal.y * 0.75f + _lowerEventKick.y * 0.45f) * lowerAmp, -0.85f, 0.95f);
+            Vector3 skirtWorldForce = Vector3.down * (1f - Mathf.Clamp(skirtBounceY * 0.45f, -0.35f, 0.45f));
+            for (int i = 0; i < _skirtJoints.Count; i++)
+            {
+                TrackedSpringJoint j = _skirtJoints[i];
+                if (j.Transform == null) continue;
+
+                float liveStiff = j.BaseStiffness * Mathf.Lerp(1f, 1.38f, idleSettle);
+                float liveDrag = Mathf.Lerp(j.BaseDrag, Mathf.Max(j.BaseDrag, 0.91f), idleSettle);
+                float liveGrav = Mathf.Clamp(j.BaseGravity * skirtWorldForce.magnitude, 0.45f, 1.55f);
+
+                sbRuntime.SetJointLevel(j.Transform, new BlittableJointMutable(
+                    stiffnessForce: liveStiff,
+                    gravityPower: liveGrav,
+                    gravityDir: new float3(0f, -1f, 0f),
+                    dragForce: liveDrag,
+                    radius: j.Radius));
+            }
+
+            // 3. Hair & secondary clothing stop-adaptive settle (lively during sprints/whips, dead-calm at idle)
+            for (int i = 0; i < _hairJoints.Count; i++)
+            {
+                TrackedSpringJoint j = _hairJoints[i];
+                if (j.Transform == null) continue;
+                float liveStiff = j.BaseStiffness * Mathf.Lerp(1f, 1.25f, idleSettle);
+                float liveDrag = Mathf.Lerp(j.BaseDrag, Mathf.Max(j.BaseDrag, 0.88f), idleSettle);
+                sbRuntime.SetJointLevel(j.Transform, new BlittableJointMutable(
+                    stiffnessForce: liveStiff,
+                    gravityPower: j.BaseGravity,
+                    gravityDir: new float3(0f, -1f, 0f),
+                    dragForce: liveDrag,
+                    radius: j.Radius));
+            }
+
+            for (int i = 0; i < _clothJoints.Count; i++)
+            {
+                TrackedSpringJoint j = _clothJoints[i];
+                if (j.Transform == null) continue;
+                float liveStiff = j.BaseStiffness * Mathf.Lerp(1f, 1.30f, idleSettle);
+                float liveDrag = Mathf.Lerp(j.BaseDrag, Mathf.Max(j.BaseDrag, 0.89f), idleSettle);
+                sbRuntime.SetJointLevel(j.Transform, new BlittableJointMutable(
+                    stiffnessForce: liveStiff,
+                    gravityPower: j.BaseGravity,
+                    gravityDir: new float3(0f, -1f, 0f),
+                    dragForce: liveDrag,
+                    radius: j.Radius));
+            }
+
+            // 4. Subtle model-level wind & whip/landing impulse for cohesive hair + cloth aerodynamics
+            float speedWind = Mathf.Clamp01(_latestSpeed / 22f) * motionActive;
+            Vector3 localWind = new Vector3(
+                _whipEventKick * 0.45f * Mathf.Lerp(0.3f, 1.0f, Mathf.Max(upperNorm, gluteNorm)),
+                Mathf.Clamp(_lowerEventKick.y * 0.18f, -0.35f, 0.35f),
+                -speedWind * 0.42f);
+            Vector3 worldWind = headingRot * localWind;
+            sbRuntime.SetModelLevel(vrmInstance.transform, new BlittableModelLevel(
+                new float3(worldWind.x, worldWind.y, worldWind.z),
+                stopSpringBoneWriteback: false,
+                supportsScalingAtRuntime: false));
         }
 
         private static VRM10SpringBoneCollider AddSphereCollider(Transform bone, Vector3 offset, float radius)
@@ -1675,7 +2096,7 @@ namespace JungleMomentum.Player
                 _bonesCached = true;
             }
 
-            if (Application.isPlaying && _mtoonMaterials.Count == 0 && vrmInstance != null)
+            if (Application.isPlaying && _mtoonMaterials.Count == 0 && _poiyomiMaterials.Count == 0 && vrmInstance != null)
             {
                 Renderer[] allRends = vrmInstance.GetComponentsInChildren<Renderer>(true);
                 for (int i = 0; i < allRends.Length; i++)
@@ -1683,7 +2104,16 @@ namespace JungleMomentum.Player
                     Material[] mats = allRends[i].materials;
                     for (int j = 0; j < mats.Length; j++)
                     {
-                        if (mats[j] != null && mats[j].shader != null && mats[j].shader.name.Contains("MToon10"))
+                        if (mats[j] == null || mats[j].shader == null) continue;
+                        string sn = mats[j].shader.name;
+                        if (sn.Contains("Poiyomi"))
+                        {
+                            // Keep eye/lash/brow decals clean without rim washout; drive dynamic rim on body, outfit & hair
+                            string mn = mats[j].name.ToLowerInvariant();
+                            if (!mn.Contains("eye") && !mn.Contains("brow") && !mn.Contains("lash") && !mn.Contains("mouth"))
+                                _poiyomiMaterials.Add(mats[j]);
+                        }
+                        else if (sn.Contains("MToon10"))
                         {
                             _mtoonMaterials.Add(mats[j]);
                         }
@@ -1694,6 +2124,27 @@ namespace JungleMomentum.Player
 
         private void UpdateMToonRim(float springLoad, Color accentColor)
         {
+            float speedFactor = Mathf.Clamp01(_latestSpeed / 22f);
+            float rimDrive = Mathf.Clamp01(springLoad * 0.80f + speedFactor * 0.35f);
+
+            if (_poiyomiMaterials.Count > 0)
+            {
+                Color baseRim = Color.Lerp(new Color(0.95f, 0.96f, 1.0f, 1f), accentColor, Mathf.Lerp(0.30f, 0.92f, rimDrive));
+                float rimStrength = Mathf.Lerp(0.28f, 0.95f, rimDrive);
+                float rimWidth = Mathf.Lerp(0.42f, 0.68f, rimDrive);
+                float rimBright = Mathf.Lerp(1.05f, 1.65f, rimDrive);
+
+                for (int i = 0; i < _poiyomiMaterials.Count; i++)
+                {
+                    Material m = _poiyomiMaterials[i];
+                    if (m == null) continue;
+                    if (m.HasProperty(PoiRimLightColorId)) m.SetColor(PoiRimLightColorId, baseRim);
+                    if (m.HasProperty(PoiRimStrengthId)) m.SetFloat(PoiRimStrengthId, rimStrength);
+                    if (m.HasProperty(PoiRimWidthId)) m.SetFloat(PoiRimWidthId, rimWidth);
+                    if (m.HasProperty(PoiRimBrightnessId)) m.SetFloat(PoiRimBrightnessId, rimBright);
+                }
+            }
+
             if (_mtoonMaterials.Count == 0) return;
 
             Color rimCol = accentColor * Mathf.Lerp(0.08f, 1.35f, springLoad);
