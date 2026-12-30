@@ -11,23 +11,32 @@ namespace JungleMomentum.Player
     {
         None,
         SolanaPortal,
+        KoraPortal,
+        VexaPortal,
+        LumiPortal,
         RomanceBoard
     }
 
     /// <summary>
-    /// Manages the walkable Jungle Hub courtyard: proximity interaction prompts for Solana's
-    /// Cascading Temple Chutes portal and the Romance Board kiosk, live world-space board readout,
+    /// Manages the walkable Jungle Hub courtyard: proximity interaction prompts for all 4 character
+    /// route portals (Solana, Kora, Vexa, Lumi) and the Romance Board kiosk, live world-space board readout,
     /// and clean scene transitions with FMOD-ready C# events.
     /// </summary>
     public class JungleHubController : MonoBehaviour
     {
         public const string SolanaRouteSceneName = "Route_Solana_TempleChutes";
+        public const string KoraRouteSceneName = "Route_Kora_EmeraldCanopy";
+        public const string VexaRouteSceneName = "Route_Vexa_SunkenMonolith";
+        public const string LumiRouteSceneName = "Route_Lumi_SpireAscent";
 
         [Header("References")]
         [SerializeField] private JunglePlayerController player;
         [SerializeField] private Transform solanaPortalAnchor;
+        [SerializeField] private Transform koraPortalAnchor;
+        [SerializeField] private Transform vexaPortalAnchor;
+        [SerializeField] private Transform lumiPortalAnchor;
         [SerializeField] private Transform romanceBoardAnchor;
-        [SerializeField] private float interactRadius = 4.2f;
+        [SerializeField] private float interactRadius = 4.4f;
         [SerializeField] private TextMeshPro worldBoardSummaryText;
         [SerializeField] private RomanceBoardHud romanceBoardHud;
 
@@ -46,6 +55,26 @@ namespace JungleMomentum.Player
         {
             player = controller;
             solanaPortalAnchor = portalAnchor;
+            romanceBoardAnchor = boardAnchor;
+            worldBoardSummaryText = boardWorldTmp;
+            romanceBoardHud = boardHud;
+        }
+
+        public void ConfigureAllPortals(
+            JunglePlayerController controller,
+            Transform solanaPortal,
+            Transform koraPortal,
+            Transform vexaPortal,
+            Transform lumiPortal,
+            Transform boardAnchor,
+            TextMeshPro boardWorldTmp,
+            RomanceBoardHud boardHud)
+        {
+            player = controller;
+            solanaPortalAnchor = solanaPortal;
+            koraPortalAnchor = koraPortal;
+            vexaPortalAnchor = vexaPortal;
+            lumiPortalAnchor = lumiPortal;
             romanceBoardAnchor = boardAnchor;
             worldBoardSummaryText = boardWorldTmp;
             romanceBoardHud = boardHud;
@@ -94,13 +123,23 @@ namespace JungleMomentum.Player
 
                 if (kb.eKey.wasPressedThisFrame)
                 {
-                    if (_activeZone == HubZoneKind.SolanaPortal)
+                    switch (_activeZone)
                     {
-                        EnterSolanaRoute();
-                    }
-                    else if (_activeZone == HubZoneKind.RomanceBoard)
-                    {
-                        OpenRomanceBoard();
+                        case HubZoneKind.SolanaPortal:
+                            EnterSolanaRoute();
+                            break;
+                        case HubZoneKind.KoraPortal:
+                            EnterKoraRoute();
+                            break;
+                        case HubZoneKind.VexaPortal:
+                            EnterVexaRoute();
+                            break;
+                        case HubZoneKind.LumiPortal:
+                            EnterLumiRoute();
+                            break;
+                        case HubZoneKind.RomanceBoard:
+                            OpenRomanceBoard();
+                            break;
                     }
                 }
             }
@@ -114,31 +153,31 @@ namespace JungleMomentum.Player
             Vector3 pPos = player.transform.position;
             float bestDist = interactRadius;
 
-            if (solanaPortalAnchor != null)
+            void CheckZone(Transform anchor, HubZoneKind kind)
             {
-                float d = Vector3.Distance(pPos, solanaPortalAnchor.position);
+                if (anchor == null) return;
+                float d = Vector3.Distance(pPos, anchor.position);
                 if (d <= bestDist)
                 {
                     bestDist = d;
-                    _activeZone = HubZoneKind.SolanaPortal;
+                    _activeZone = kind;
                 }
             }
 
-            if (romanceBoardAnchor != null)
-            {
-                float d = Vector3.Distance(pPos, romanceBoardAnchor.position);
-                if (d <= bestDist)
-                {
-                    bestDist = d;
-                    _activeZone = HubZoneKind.RomanceBoard;
-                }
-            }
+            CheckZone(solanaPortalAnchor, HubZoneKind.SolanaPortal);
+            CheckZone(koraPortalAnchor, HubZoneKind.KoraPortal);
+            CheckZone(vexaPortalAnchor, HubZoneKind.VexaPortal);
+            CheckZone(lumiPortalAnchor, HubZoneKind.LumiPortal);
+            CheckZone(romanceBoardAnchor, HubZoneKind.RomanceBoard);
 
             if (romanceBoardHud != null)
             {
                 string prompt = _activeZone switch
                 {
                     HubZoneKind.SolanaPortal => "[E] PLAY CASCADING TEMPLE CHUTES  ·  SOLANA",
+                    HubZoneKind.KoraPortal => "[E] PLAY EMERALD CANOPY RUN  ·  KORA",
+                    HubZoneKind.VexaPortal => "[E] PLAY SUNKEN MONOLITH ABYSS  ·  VEXA",
+                    HubZoneKind.LumiPortal => "[E] PLAY SPIRE VINE ASCENT  ·  LUMI",
                     HubZoneKind.RomanceBoard => "[E] OPEN ROMANCE BOARD",
                     _ => string.Empty
                 };
@@ -177,22 +216,39 @@ namespace JungleMomentum.Player
             GameplayAudioEvents.RaiseRomanceBoardToggled(false);
         }
 
-        public void EnterSolanaRoute()
+        public void EnterSolanaRoute() => EnterRouteBySceneName(SolanaRouteSceneName);
+        public void EnterKoraRoute() => EnterRouteBySceneName(KoraRouteSceneName);
+        public void EnterVexaRoute() => EnterRouteBySceneName(VexaRouteSceneName);
+        public void EnterLumiRoute() => EnterRouteBySceneName(LumiRouteSceneName);
+
+        public void EnterRouteByCharacterId(string characterId)
+        {
+            string id = string.IsNullOrEmpty(characterId) ? "solana" : characterId.ToLowerInvariant();
+            switch (id)
+            {
+                case "kora": EnterKoraRoute(); break;
+                case "vexa": EnterVexaRoute(); break;
+                case "lumi": EnterLumiRoute(); break;
+                default: EnterSolanaRoute(); break;
+            }
+        }
+
+        public void EnterRouteBySceneName(string sceneName)
         {
             string from = SceneManager.GetActiveScene().name;
-            GameplayAudioEvents.RaiseHubTransitionRequested(from, SolanaRouteSceneName);
+            GameplayAudioEvents.RaiseHubTransitionRequested(from, sceneName);
             _boardOpen = false;
 
             if (player != null)
                 player.SetControlLocked(false, unlockCursor: false);
 
-            if (Application.CanStreamedLevelBeLoaded(SolanaRouteSceneName))
+            if (Application.CanStreamedLevelBeLoaded(sceneName))
             {
-                SceneManager.LoadScene(SolanaRouteSceneName);
+                SceneManager.LoadScene(sceneName);
             }
             else
             {
-                Debug.LogWarning($"[JungleHubController] Scene '{SolanaRouteSceneName}' is not in Build Settings.");
+                Debug.LogWarning($"[JungleHubController] Scene '{sceneName}' is not in Build Settings.");
             }
         }
 
@@ -200,18 +256,22 @@ namespace JungleMomentum.Player
         {
             if (worldBoardSummaryText == null) return;
 
-            CharacterProgressRecord solana = SaveDataManager.GetOrCreateRecord("solana", "cascading-temple-chutes");
-            string pbStr = solana.bestTimeMs > 0 ? RouteRunManager.FormatTimeMs(solana.bestTimeMs) : "--:--.---";
-            string rankStr = solana.HasCleared ? solana.bestRank : "—";
-            string heartsStr = DateSceneHud.FormatHeartsRichText(solana.bestHearts, 3);
-            string endingStr = !string.IsNullOrEmpty(solana.bestEndingTitle) ? solana.bestEndingTitle : "Awaiting First Date";
+            int totalHearts = SaveDataManager.GetTotalHearts();
+            string LineFor(string id, string routeId, string label, string hex)
+            {
+                CharacterProgressRecord rec = SaveDataManager.GetOrCreateRecord(id, routeId);
+                string pb = rec.bestTimeMs > 0 ? RouteRunManager.FormatTimeMs(rec.bestTimeMs) : "--:--.---";
+                string r = rec.HasCleared ? rec.bestRank : "—";
+                string h = DateSceneHud.FormatHeartsRichText(rec.bestHearts, 3);
+                return $"<color={hex}>{label}</color>  [{r}]  {pb}  {h}";
+            }
 
             worldBoardSummaryText.text =
-                "<color=#FFD000>ROMANCE BOARD</color>\n" +
-                $"SOLANA  |  RANK <color=#FFD000>{rankStr}</color>\n" +
-                $"PB: {pbStr}   STYLE: {solana.bestStyleScore}\n" +
-                $"HEARTS: {heartsStr}\n" +
-                $"<size=78%><color=#CBD5E1>{endingStr}</color></size>";
+                $"<color=#FFD000>ROMANCE BOARD</color>  <size=78%><color=#FF3B7F>{totalHearts}/12 ♥</color></size>\n" +
+                $"<size=64%>{LineFor("solana", "cascading-temple-chutes", "SOLANA", "#FFD000")}\n" +
+                $"{LineFor("kora", "emerald-canopy-run", "KORA  ", "#00E5FF")}\n" +
+                $"{LineFor("vexa", "sunken-monolith-abyss", "VEXA  ", "#FF2A85")}\n" +
+                $"{LineFor("lumi", "spire-vine-ascent", "LUMI  ", "#D4FF00")}</size>";
         }
     }
 }

@@ -131,6 +131,8 @@ namespace JungleMomentum.Player
             BeginDateSequence(manager.CurrentRank, manager.ElapsedMs, manager.StyleScore, manager.IsNewRecord);
         }
 
+        private VrmCharacterRig ActiveRig => (player != null && player.ActiveVrmRig != null) ? player.ActiveVrmRig : vrmRig;
+
         public void BeginDateSequence(ChemistryRank rank, int elapsedMs, int styleScore, bool isNewRecord)
         {
             _runRank = rank;
@@ -149,10 +151,11 @@ namespace JungleMomentum.Player
                 player.SetControlLocked(true, unlockCursor: false);
             }
 
-            if (vrmRig != null)
+            VrmCharacterRig rig = ActiveRig;
+            if (rig != null)
             {
-                vrmRig.SetDateScenePose(true);
-                vrmRig.SetExpression(GetInitialReactionMood(rank), rank == ChemistryRank.S ? 0.50f : 0.45f);
+                rig.SetDateScenePose(true);
+                rig.SetExpression(GetInitialReactionMood(_characterId, rank), GetInitialReactionWeight(_characterId, rank));
             }
 
             PositionDateCameraAnchor();
@@ -171,7 +174,7 @@ namespace JungleMomentum.Player
 
             SetGameplayHudVisible(false);
             if (dateHud != null)
-                dateHud.ShowDateClearBanner(_runRank, _runTimeMs, _runStyleScore, _runIsNewRecord);
+                dateHud.ShowDateClearBanner(_runRank, _runTimeMs, _runStyleScore, _runIsNewRecord, _characterId);
         }
 
         private void Update()
@@ -218,8 +221,8 @@ namespace JungleMomentum.Player
                 player.SetControlLocked(true, unlockCursor: true);
 
             _phase = DateSequencePhase.OpenerDialogue;
-            _activeBeats = DateDialogueData.GetSolanaRankOpener(_runRank, _runTimeMs, _runStyleScore);
-            _choices = DateDialogueData.GetSolanaChoices();
+            _activeBeats = DateDialogueData.GetRankOpener(_characterId, _runRank, _runTimeMs, _runStyleScore);
+            _choices = DateDialogueData.GetChoices(_characterId);
             _beatIndex = 0;
 
             PresentCurrentBeat();
@@ -257,7 +260,7 @@ namespace JungleMomentum.Player
             if (_choices == null || choiceIndex < 0 || choiceIndex >= _choices.Length) return;
 
             DateChoiceOption chosen = _choices[choiceIndex];
-            _selectedEnding = DateDialogueData.EvaluateSolanaEnding(_runRank, chosen.Quality);
+            _selectedEnding = DateDialogueData.EvaluateEnding(_characterId, _runRank, chosen.Quality);
 
             SaveDataManager.RecordDateEnding(
                 _characterId,
@@ -316,10 +319,11 @@ namespace JungleMomentum.Player
                 cinemachineBrain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, _savedDefaultBlendTime);
             }
 
-            if (vrmRig != null)
+            VrmCharacterRig rig = ActiveRig;
+            if (rig != null)
             {
-                vrmRig.SetDateScenePose(false);
-                vrmRig.SetExpression(VrmExpressionMood.Neutral, 0f);
+                rig.SetDateScenePose(false);
+                rig.SetExpression(VrmExpressionMood.Neutral, 0f);
             }
 
             if (dateHud != null)
@@ -337,8 +341,9 @@ namespace JungleMomentum.Player
             if (_activeBeats == null || _beatIndex < 0 || _beatIndex >= _activeBeats.Length) return;
             DateDialogueBeat beat = _activeBeats[_beatIndex];
 
-            if (vrmRig != null)
-                vrmRig.SetExpression(beat.Mood, beat.ExpressionWeight);
+            VrmCharacterRig rig = ActiveRig;
+            if (rig != null)
+                rig.SetExpression(beat.Mood, beat.ExpressionWeight);
 
             if (dateHud != null)
                 dateHud.ShowDialogueBeat(beat, _runRank, _runTimeMs, _runStyleScore);
@@ -348,18 +353,19 @@ namespace JungleMomentum.Player
         {
             if (dateCameraAnchor == null || player == null) return;
 
-            Transform facingRef = vrmRig != null && vrmRig.YawRoot != null ? vrmRig.YawRoot : player.transform;
+            VrmCharacterRig rig = ActiveRig;
+            Transform facingRef = rig != null && rig.YawRoot != null ? rig.YawRoot : player.transform;
             Vector3 fwd = facingRef.forward;
             fwd.y = 0f;
             if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
             fwd.Normalize();
             Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
 
-            Vector3 headPos = vrmRig != null && vrmRig.HeadBone != null
-                ? vrmRig.HeadBone.position
+            Vector3 headPos = rig != null && rig.HeadBone != null
+                ? rig.HeadBone.position
                 : player.transform.position + Vector3.up * 1.48f;
 
-            // Front-3/4 portrait framing placing Solana cleanly on the left-third while choices/ending card sit on the right
+            // Front-3/4 portrait framing placing character cleanly on the left-third while choices/ending card sit on the right
             Vector3 camPos = headPos + fwd * 1.62f + right * 0.44f + Vector3.up * 0.02f;
             Vector3 lookTarget = headPos - Vector3.up * 0.12f - right * 0.34f;
 
@@ -377,8 +383,26 @@ namespace JungleMomentum.Player
             }
         }
 
-        private static VrmExpressionMood GetInitialReactionMood(ChemistryRank rank)
+        private static VrmExpressionMood GetInitialReactionMood(string characterId, ChemistryRank rank)
         {
+            string id = string.IsNullOrEmpty(characterId) ? "solana" : characterId.ToLowerInvariant();
+            if (id == "vexa")
+            {
+                return rank switch
+                {
+                    ChemistryRank.S => VrmExpressionMood.Surprised,
+                    ChemistryRank.A => VrmExpressionMood.Happy,
+                    _ => VrmExpressionMood.Annoyed
+                };
+            }
+            if (id == "lumi")
+            {
+                return rank == ChemistryRank.C ? VrmExpressionMood.Surprised : VrmExpressionMood.Happy;
+            }
+            if (id == "kora")
+            {
+                return rank == ChemistryRank.S ? VrmExpressionMood.Happy : VrmExpressionMood.Neutral;
+            }
             return rank switch
             {
                 ChemistryRank.S => VrmExpressionMood.Happy,
@@ -386,6 +410,14 @@ namespace JungleMomentum.Player
                 ChemistryRank.C => VrmExpressionMood.Surprised,
                 _ => VrmExpressionMood.Neutral
             };
+        }
+
+        private static float GetInitialReactionWeight(string characterId, ChemistryRank rank)
+        {
+            string id = string.IsNullOrEmpty(characterId) ? "solana" : characterId.ToLowerInvariant();
+            if (id == "kora") return 0.35f;
+            if (id == "vexa" || id == "lumi") return rank == ChemistryRank.S ? 0.68f : 0.55f;
+            return rank == ChemistryRank.S ? 0.50f : 0.45f;
         }
     }
 }

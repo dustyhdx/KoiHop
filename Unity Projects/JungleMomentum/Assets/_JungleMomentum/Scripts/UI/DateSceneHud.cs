@@ -138,11 +138,12 @@ namespace JungleMomentum.UI
             if (endingCardRoot != null) endingCardRoot.SetActive(false);
         }
 
-        public void ShowDateClearBanner(ChemistryRank rank, int elapsedMs, int styleScore, bool isNewRecord)
+        public void ShowDateClearBanner(ChemistryRank rank, int elapsedMs, int styleScore, bool isNewRecord, string characterId = "solana")
         {
             HideAll();
             if (dateClearBannerRoot != null) dateClearBannerRoot.SetActive(true);
 
+            string charLabel = DateDialogueData.GetDisplayName(characterId);
             if (dateClearTitleText != null)
                 dateClearTitleText.text = isNewRecord ? "DATE CLEAR!  ·  NEW PB!" : "DATE CLEAR!";
 
@@ -153,7 +154,7 @@ namespace JungleMomentum.UI
             }
 
             if (dateClearSubText != null)
-                dateClearSubText.text = $"TIME {RouteRunManager.FormatTimeMs(elapsedMs)}   |   STYLE {styleScore}   |   SOLANA";
+                dateClearSubText.text = $"TIME {RouteRunManager.FormatTimeMs(elapsedMs)}   |   STYLE {styleScore}   |   {charLabel}";
         }
 
         public void ShowDialogueBeat(DateDialogueBeat beat, ChemistryRank rank, int elapsedMs, int styleScore)

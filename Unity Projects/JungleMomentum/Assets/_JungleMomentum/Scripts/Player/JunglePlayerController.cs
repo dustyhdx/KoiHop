@@ -20,6 +20,7 @@ namespace JungleMomentum.Player
         [SerializeField] private CharacterPhysicsProfile activeProfile;
         [SerializeField] private CharacterPhysicsProfile[] availableProfiles;
         [SerializeField] private CharacterVisualRigBase visualRig;
+        [SerializeField] private CharacterCastRigManager castRigManager;
 
         [Header("Camera Rig")]
         [SerializeField] private Camera mainCamera;
@@ -61,6 +62,8 @@ namespace JungleMomentum.Player
         public PlayerPhysicsState State => _state;
         public DualMassSystem DualMass => _dualMass;
         public CharacterPhysicsProfile ActiveProfile => activeProfile;
+        public CharacterVisualRigBase ActiveVisualRig => visualRig;
+        public VrmCharacterRig ActiveVrmRig => visualRig as VrmCharacterRig;
         public bool IsFirstPerson => _isFirstPerson;
         public bool IsPaused => _isPaused;
         public bool IsControlLocked => _controlLocked;
@@ -87,7 +90,11 @@ namespace JungleMomentum.Player
             if (activeProfile == null && availableProfiles != null && availableProfiles.Length > 0)
                 activeProfile = availableProfiles[0];
 
+            if (castRigManager == null)
+                castRigManager = GetComponent<CharacterCastRigManager>();
+
             SyncProfileIndex();
+            ActivateCastRigForCurrentProfile();
             ResetToSpawn();
             ApplyCameraMode(false);
             SetPaused(false);
@@ -154,6 +161,8 @@ namespace JungleMomentum.Player
             DualMassSettings dmSettings = BuildDualMassSettings();
             _dualMass.Reset(_state.Velocity, _state.Grounded, in dmSettings);
 
+            ActivateCastRigForCurrentProfile();
+
             if (visualRig != null)
             {
                 visualRig.ApplyProfile(activeProfile, _yawRad * Mathf.Rad2Deg);
@@ -162,6 +171,14 @@ namespace JungleMomentum.Player
 
             ProfileChanged?.Invoke(activeProfile);
             ShowTechnique($"{activeProfile.displayName.ToUpperInvariant()} · {activeProfile.GetDistributionLabel().ToUpperInvariant()}");
+        }
+
+        private void ActivateCastRigForCurrentProfile()
+        {
+            if (castRigManager == null) return;
+            VrmCharacterRig switched = castRigManager.ActivateForProfile(activeProfile, _yawRad * Mathf.Rad2Deg, _isFirstPerson);
+            if (switched != null)
+                visualRig = switched;
         }
 
         public void SelectProfileByIndex(int index)

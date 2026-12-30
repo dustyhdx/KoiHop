@@ -29,8 +29,9 @@ namespace JungleMomentum.Player
         [Header("First-Person Hidden Renderers (ShadowsOnly + FirstPersonHidden Layer)")]
         [SerializeField] private Renderer[] headAndHairRenderers;
 
-        [Header("Veil Cloth Bone Chain & VFX")]
+        [Header("Veil / Tail Cloth Bone Chains & VFX")]
         [SerializeField] private Transform[] veilChainBones;
+        [SerializeField] private Transform[] tailChainBones;
         [SerializeField] private Transform shockwaveRing;
         [SerializeField] private Renderer shockwaveRenderer;
 
@@ -49,6 +50,8 @@ namespace JungleMomentum.Player
         private float _stopSettleBlend;
         private float _slamImpactBlend;
         private float _slamImpactHoldTimer;
+        private float _slamSquashImpulse;
+        private float _reboundStretchPulse;
         private float _landingCompressTimer;
         private float _landingCompressBlend;
         private float _shockwaveTimer;
@@ -64,15 +67,28 @@ namespace JungleMomentum.Player
         private Quaternion _smoothedSpineRot;
         private Quaternion _smoothedChestRot;
         private Quaternion _smoothedUpperChestRot;
+        private Quaternion _smoothedNeckRot;
         private Quaternion _smoothedHeadRot;
         private Quaternion _smoothedLUpperArmRot;
         private Quaternion _smoothedRUpperArmRot;
         private Quaternion _smoothedLLowerArmRot;
         private Quaternion _smoothedRLowerArmRot;
+        private Quaternion _smoothedLHandRot;
+        private Quaternion _smoothedRHandRot;
         private Quaternion _smoothedLUpperLegRot;
         private Quaternion _smoothedRUpperLegRot;
         private Quaternion _smoothedLLowerLegRot;
         private Quaternion _smoothedRLowerLegRot;
+        private Quaternion _smoothedLFootRot;
+        private Quaternion _smoothedRFootRot;
+
+        // Wrist & finger dynamics
+        private float _prevLeftPitchX;
+        private float _prevRightPitchX;
+        private float _leftWristLag;
+        private float _rightWristLag;
+        private float _fistBlend;
+        private float _squatOpenHandBlend;
 
         // Cached humanoid bone transforms + bind local poses
         private Transform _hips;
@@ -87,16 +103,47 @@ namespace JungleMomentum.Player
         private Transform _rightUpperArm;
         private Transform _leftLowerArm;
         private Transform _rightLowerArm;
+        private Transform _leftHand;
+        private Transform _rightHand;
         private Transform _leftUpperLeg;
         private Transform _rightUpperLeg;
         private Transform _leftLowerLeg;
         private Transform _rightLowerLeg;
+        private Transform _leftFoot;
+        private Transform _rightFoot;
+
+        // 15 finger bones per hand: [finger 0..4 (Thumb,Index,Middle,Ring,Little) * 3 (Prox,Inter,Distal)]
+        private readonly Transform[] _leftFingerBones = new Transform[15];
+        private readonly Transform[] _rightFingerBones = new Transform[15];
+        private readonly Quaternion[] _leftFingerBinds = new Quaternion[15];
+        private readonly Quaternion[] _rightFingerBinds = new Quaternion[15];
+
+        private static readonly HumanBodyBones[] LeftFingerHumanBones =
+        {
+            HumanBodyBones.LeftThumbProximal,  HumanBodyBones.LeftThumbIntermediate,  HumanBodyBones.LeftThumbDistal,
+            HumanBodyBones.LeftIndexProximal,  HumanBodyBones.LeftIndexIntermediate,  HumanBodyBones.LeftIndexDistal,
+            HumanBodyBones.LeftMiddleProximal, HumanBodyBones.LeftMiddleIntermediate, HumanBodyBones.LeftMiddleDistal,
+            HumanBodyBones.LeftRingProximal,   HumanBodyBones.LeftRingIntermediate,   HumanBodyBones.LeftRingDistal,
+            HumanBodyBones.LeftLittleProximal, HumanBodyBones.LeftLittleIntermediate, HumanBodyBones.LeftLittleDistal
+        };
+
+        private static readonly HumanBodyBones[] RightFingerHumanBones =
+        {
+            HumanBodyBones.RightThumbProximal,  HumanBodyBones.RightThumbIntermediate,  HumanBodyBones.RightThumbDistal,
+            HumanBodyBones.RightIndexProximal,  HumanBodyBones.RightIndexIntermediate,  HumanBodyBones.RightIndexDistal,
+            HumanBodyBones.RightMiddleProximal, HumanBodyBones.RightMiddleIntermediate, HumanBodyBones.RightMiddleDistal,
+            HumanBodyBones.RightRingProximal,   HumanBodyBones.RightRingIntermediate,   HumanBodyBones.RightRingDistal,
+            HumanBodyBones.RightLittleProximal, HumanBodyBones.RightLittleIntermediate, HumanBodyBones.RightLittleDistal
+        };
+
+        private static readonly float[] FingerCascade = { 1.0f, 0.86f, 1.00f, 1.12f, 1.22f };
 
         private Vector3 _hipsBindPos;
         private Quaternion _hipsBindRot;
         private Quaternion _spineBindRot;
         private Quaternion _chestBindRot;
         private Quaternion _upperChestBindRot;
+        private Quaternion _neckBindRot;
         private Quaternion _headBindRot;
         private Quaternion _lShoulderBindRot;
         private Quaternion _rShoulderBindRot;
@@ -104,13 +151,23 @@ namespace JungleMomentum.Player
         private Quaternion _rUpperArmBindRot;
         private Quaternion _lLowerArmBindRot;
         private Quaternion _rLowerArmBindRot;
+        private Quaternion _lHandBindRot;
+        private Quaternion _rHandBindRot;
         private Quaternion _lUpperLegBindRot;
         private Quaternion _rUpperLegBindRot;
         private Quaternion _lLowerLegBindRot;
         private Quaternion _rLowerLegBindRot;
+        private Quaternion _lFootBindRot;
+        private Quaternion _rFootBindRot;
+        private Quaternion _lFootBindInRoot = Quaternion.identity;
+        private Quaternion _rFootBindInRoot = Quaternion.identity;
+        private float _footBindRootY = 0.08f;
         private Quaternion[] _veilBindRots;
         private float[] _veilBonePitch;
         private float[] _veilBoneRoll;
+        private Quaternion[] _tailBindRots;
+        private float[] _tailBonePitch;
+        private float[] _tailBoneYaw;
         private bool _bonesCached;
         private bool _springBonesConfigured;
         private bool _springBoneReconstructed;
@@ -170,7 +227,8 @@ namespace JungleMomentum.Player
             Renderer[] fpHeadRenderers,
             Transform[] veilBones,
             Transform shockRingTf,
-            Renderer shockRingRend)
+            Renderer shockRingRend,
+            Transform[] tailBones = null)
         {
             yawRoot = yawRootTf;
             squashStretchPivot = squashPivotTf;
@@ -178,6 +236,7 @@ namespace JungleMomentum.Player
             humanoidAnimator = instance != null ? instance.GetComponent<Animator>() : null;
             headAndHairRenderers = fpHeadRenderers;
             veilChainBones = veilBones;
+            tailChainBones = tailBones;
             shockwaveRing = shockRingTf;
             shockwaveRenderer = shockRingRend;
             _bonesCached = false;
@@ -237,8 +296,10 @@ namespace JungleMomentum.Player
 
         public override void NotifySlamImpact(float impactSpeed)
         {
-            _slamImpactHoldTimer = 0.22f;
+            _slamImpactHoldTimer = 0.24f;
             _slamImpactBlend = 1f;
+            _slamSquashImpulse = Mathf.Clamp(impactSpeed / 18f, 0.55f, 1.0f);
+            _reboundStretchPulse = 0f;
         }
 
         public override void TriggerSlamShockwave(Vector3 worldPos, Color accentColor)
@@ -325,10 +386,15 @@ namespace JungleMomentum.Player
                 return;
             }
 
-            // Detect takeoff & landing transitions for alternating jump lead leg and landing compression
+            // Detect takeoff & landing transitions for alternating jump lead leg, rebound stretch, and landing compression
             if (_wasGrounded && !state.Grounded)
             {
                 _jumpLeadSign = -_jumpLeadSign;
+                if (_slamImpactBlend > 0.18f || _slamImpactHoldTimer > 0f)
+                {
+                    // Snappy spring-out stretch when launching out of the deep Slam-Bounce squat into the jump arc
+                    _reboundStretchPulse = 0.15f;
+                }
                 _slamImpactHoldTimer = 0f;
                 _airTime = 0f;
             }
@@ -345,16 +411,23 @@ namespace JungleMomentum.Player
 
             _wasGrounded = state.Grounded;
 
-            // Slam-Bounce seated impact hold timer
-            bool slamWindow = dualMass != null && dualMass.IsSlamWindowActive && state.Grounded;
+            // Slam-Bounce deep-squat impact hold timer & snappy squash/rebound pulses (strictly separate from Ground Slide)
+            bool slamWindow = dualMass != null && dualMass.IsSlamWindowActive && state.Grounded && !state.IsSliding;
             if (slamWindow)
-                _slamImpactHoldTimer = Mathf.Max(_slamImpactHoldTimer, 0.14f);
+            {
+                _slamImpactHoldTimer = Mathf.Max(_slamImpactHoldTimer, 0.16f);
+                _slamSquashImpulse = Mathf.Max(_slamSquashImpulse, 0.72f);
+            }
             else
+            {
                 _slamImpactHoldTimer = Mathf.Max(0f, _slamImpactHoldTimer - dt);
+            }
 
-            if (!state.Grounded)
+            if (!state.Grounded || state.IsSliding)
                 _slamImpactHoldTimer = 0f;
 
+            _slamSquashImpulse = Mathf.MoveTowards(_slamSquashImpulse, 0f, dt * 4.5f);
+            _reboundStretchPulse = Mathf.Lerp(_reboundStretchPulse, 0f, 1f - Mathf.Exp(-14f * dt));
             _landingCompressTimer = Mathf.Max(0f, _landingCompressTimer - dt);
 
             // 1. Model yaw turns at 14/T rad/s (never smooths mouse look)
@@ -379,14 +452,15 @@ namespace JungleMomentum.Player
 
             // 2. Smooth parkour state blends
             float exp = 1f - Mathf.Exp(-12f * dt);
-            float fastExp = 1f - Mathf.Exp(-20f * dt);
+            float fastExp = 1f - Mathf.Exp(-22f * dt);
+            float slamReleaseExp = !state.Grounded ? (1f - Mathf.Exp(-26f * dt)) : fastExp;
             _crouchBlend = Mathf.Lerp(_crouchBlend, state.IsCrouching && !state.IsSliding ? 1f : 0f, exp);
-            _slideBlend = Mathf.Lerp(_slideBlend, state.IsSliding ? 1f : 0f, exp);
+            _slideBlend = Mathf.Lerp(_slideBlend, state.IsSliding ? 1f : 0f, 1f - Mathf.Exp(-16f * dt));
             _airBlend = Mathf.Lerp(_airBlend, !state.Grounded && !state.IsWallRunning ? 1f : 0f, exp);
             _wallRunBlend = Mathf.Lerp(_wallRunBlend, state.IsWallRunning ? 1f : 0f, exp);
             _sprintBlend = Mathf.Lerp(_sprintBlend, state.SprintBlend, 1f - Mathf.Exp(-12f * dt));
             _stopSettleBlend = dualMass != null ? dualMass.StopSettleBlend : 0f;
-            _slamImpactBlend = Mathf.Lerp(_slamImpactBlend, _slamImpactHoldTimer > 0f ? 1f : 0f, fastExp);
+            _slamImpactBlend = Mathf.Lerp(_slamImpactBlend, _slamImpactHoldTimer > 0f ? 1f : 0f, slamReleaseExp);
             _landingCompressBlend = Mathf.Lerp(_landingCompressBlend, (_landingCompressTimer > 0f && _slamImpactHoldTimer <= 0f && !state.IsSliding) ? 1f : 0f, fastExp);
 
             if (state.Grounded && !state.IsSliding && _latestSpeed > 0.35f && _slamImpactBlend < 0.35f)
@@ -400,9 +474,10 @@ namespace JungleMomentum.Player
             }
 
             // 3. Volume-preserving squash-and-stretch on SquashStretchPivot ONLY (never on Hips/Leg collider bones!)
+            //    Snappy compression at bottom of Slam-Bounce squat -> elastic spring-back stretch into jump arc
             float verticalSpring = dualMass != null ? dualMass.CombinedVerticalOffset : 0f;
-            float s = Mathf.Clamp(verticalSpring * 0.25f, -0.28f, 0.28f);
-            s *= Mathf.Lerp(1f, 0.35f, _slamImpactBlend);
+            float slamSquash = -0.15f * _slamImpactBlend * Mathf.Lerp(0.65f, 1.0f, _slamSquashImpulse);
+            float s = Mathf.Clamp(verticalSpring * 0.22f + slamSquash + _reboundStretchPulse, -0.24f, 0.24f);
             float scaleY = 1f + s;
             float scaleXZ = 1f / Mathf.Sqrt(Mathf.Max(0.45f, scaleY));
             _latestSquashScaleY = scaleY;
@@ -463,12 +538,15 @@ namespace JungleMomentum.Player
             float airWave = Mathf.Sin(_airTime * (4.8f + speedNorm * 2.2f)) * (2.6f + speedNorm * 2.2f) * _airBlend;
             float airSway = Mathf.Cos(_airTime * 3.4f) * (2.2f + speedNorm * 1.8f) * _airBlend;
 
+            // Deep wide athletic squat weight — exclusively for Slam-Bounce ground impact (never Ground Slide)
+            float deepSquatW = _slamImpactBlend;
+
             // --- GROUNDED & PROPORTIONATE BOTTOM-HALF HIP SWING + UPRIGHT COUNTER-BALANCED TORSO ---
             // Keep hip offset within a natural anime range (±0.05-0.08m) and hip roll within ±8-12°
             // so legs remain cleanly underneath her center of gravity while strafing.
             float gluteScale = Mathf.Clamp((gluteMass - 0.35f) / 1.65f, 0.14f, 1.0f) * visualScale;
-            float hipSwingActive = (1f - _slamImpactBlend * 0.78f) * (1f - _wallRunBlend * 0.65f) * (_isDatePoseMode ? 0f : 1f);
-            float rawLowerLat = _latestLowerLocal.x * 1.45f + _latestLowerVelLocal.x * (0.045f * (1f - _stopSettleBlend * 0.85f));
+            float hipSwingActive = (1f - deepSquatW * 0.85f) * (1f - _slideBlend * 0.85f) * (1f - _wallRunBlend * 0.65f) * (_isDatePoseMode ? 0f : 1f);
+            float rawLowerLat = _latestLowerLocal.x * 1.40f + _latestLowerVelLocal.x * (0.028f * (1f - _stopSettleBlend * 0.85f));
             if (_latestState.Grounded && _latestSpeed < 1.2f)
             {
                 float settleGate = Mathf.SmoothStep(0.02f, 0.14f, Mathf.Abs(rawLowerLat));
@@ -478,29 +556,35 @@ namespace JungleMomentum.Player
             float lowerSwingAbs = Mathf.Abs(lowerSwing);
 
             // --- HIPS ---
-            float crouchDrop = _crouchBlend * 0.24f + _slideBlend * 0.34f + _landingCompressBlend * 0.11f;
+            float crouchDrop = _crouchBlend * 0.24f + _landingCompressBlend * 0.11f;
             float springDropY = _latestLowerLocal.y * (0.045f + 0.045f * gluteMass) * visualScale;
-            float standRunHipsY = Mathf.Max(_hipsBindPos.y * 0.58f, _hipsBindPos.y - crouchDrop + strideBob + springDropY + lowerSwingAbs * 0.008f);
-            float seatedHipsY = 0.23f / Mathf.Max(0.65f, _latestSquashScaleY);
-            float targetHipsY = Mathf.Lerp(standRunHipsY, seatedHipsY, _slamImpactBlend);
+            float standRunHipsY = Mathf.Max(_hipsBindPos.y * 0.56f, _hipsBindPos.y - crouchDrop + strideBob + springDropY + lowerSwingAbs * 0.008f);
+            // Seated glutes-on-ground Ground Slide (C) hip height (scales slightly with gluteMass so glutes rest directly on y = 0)
+            float seatedSlideHipsY = Mathf.Lerp(0.085f, 0.115f, Mathf.Clamp01((gluteMass - 0.6f) / 1.4f));
+            float groundedHipsY = Mathf.Lerp(standRunHipsY, seatedSlideHipsY, _slideBlend);
+            // Deep athletic squat hip height exclusively for Slam-Bounce (exact foot-to-floor y=0 planting pass fine-tunes this below)
+            float squatHipsY = _hipsBindPos.y * 0.40f;
+            float targetHipsY = Mathf.Lerp(groundedHipsY, squatHipsY, deepSquatW);
 
-            // Proportionate anime lateral hip offset (±0.05–0.075 m max)
+            // Proportionate anime lateral hip offset (±0.05–0.075 m max); pull hips slightly back in Slam-Bounce squat so knees & boots balance over CoM
             float lowerLat = Mathf.Clamp(lowerSwing * 0.072f, -0.078f, 0.078f);
-            float lowerFwd = _latestLowerLocal.z * (0.030f + 0.028f * gluteMass) * visualScale * (1f - _slamImpactBlend * 0.5f);
+            float lowerFwd = _latestLowerLocal.z * (0.030f + 0.028f * gluteMass) * visualScale * (1f - deepSquatW * 0.65f) * (1f - _slideBlend * 0.85f);
+            float squatHipBackZ = -0.10f * deepSquatW;
 
             Vector3 desiredHipsPos = new Vector3(
                 _hipsBindPos.x + lowerLat,
                 targetHipsY,
-                _hipsBindPos.z + lowerFwd);
+                _hipsBindPos.z + lowerFwd + squatHipBackZ);
 
             float jumpHipsPitch = (riseW * 6f + apexW * 2f + fallW * 8f) * _airBlend;
-            float hipsPitch =
-                -_slideBlend * 22f +
+            float baseHipsPitch =
+                -_slideBlend * 8f +
                 _crouchBlend * 12f +
                 _landingCompressBlend * 8f +
-                jumpHipsPitch -
-                _slamImpactBlend * 14f +
-                _latestLowerLocal.z * 10f * gluteMass * visualScale;
+                jumpHipsPitch +
+                _latestLowerLocal.z * 10f * gluteMass * visualScale * (1f - _slideBlend);
+            // Upright athletic pelvis hinge in Slam-Bounce squat (+6 deg), distinct from seated leaned-back Ground Slide (-8 deg hips / ~22-24 deg total)
+            float hipsPitch = Mathf.Lerp(baseHipsPitch, 6f, deepSquatW);
 
             // Proportionate hip Z-roll (±8–11.5° max) and subtle Y-yaw (±8–9.5°)
             float hipsSwingRoll = Mathf.Clamp(lowerSwing * 10.5f, -11.5f, 11.5f);
@@ -508,13 +592,15 @@ namespace JungleMomentum.Player
             float hipsRoll = hipsSwingRoll + airSway * 0.30f;
             Quaternion desiredHipsRot = _hipsBindRot * Quaternion.Euler(hipsPitch, hipsSwingYaw, hipsRoll);
 
-            // --- SPINE / CHEST / HEAD (Equal-and-opposite counter-roll & counter-yaw so shoulders & head stay upright!) ---
+            // --- SPINE / CHEST / NECK / HEAD ---
             float jumpSpinePitch = (riseW * 7f + apexW * 3f + fallW * 11f) * _airBlend;
             float jumpChestPitch = (riseW * -3f + apexW * 1f + fallW * 5f) * _airBlend;
             float jumpCounterTwist = (-_jumpLeadSign * (riseW * 11f + apexW * 5f + fallW * 3f) + airSway * 0.8f) * _airBlend;
 
-            float runForwardPitch = runFactor * Mathf.Clamp(_latestSpeed * 0.9f, 0f, 15f) + _sprintBlend * 7.5f * runFactor;
-            float upperPitch = _latestUpperLocal.z * 16f * upperMass * visualScale;
+            float walkForwardPitch = runFactor * Mathf.Clamp(_latestSpeed * 0.55f, 0f, 5.5f);
+            float sprintForwardPitch = runFactor * Mathf.Clamp(_latestSpeed * 0.95f, 0f, 14.5f) + 4.5f * runFactor;
+            float runForwardPitch = Mathf.Lerp(walkForwardPitch, sprintForwardPitch, _sprintBlend);
+            float upperPitch = _latestUpperLocal.z * 16f * upperMass * visualScale * (1f - deepSquatW * 0.65f) * (1f - _slideBlend * 0.8f);
 
             // Counter-balance hip swing across Spine (52%), Chest (36%), UpperChest (12%) so upper body stays level & upright
             float spineCounterRoll = -hipsSwingRoll * 0.52f;
@@ -529,62 +615,92 @@ namespace JungleMomentum.Player
             float topHeavyExtra = Mathf.Clamp01((upperMass - gluteMass) * 0.65f) * visualScale;
             float topHeavyRoll = -_latestUpperLocal.x * 8f * topHeavyExtra;
 
+            // Ground Slide leans torso cleanly back ~22-24 deg total (-8 Hips, -7 Spine, -5 Chest)
+            float baseSpinePitch = runForwardPitch * 0.55f + jumpSpinePitch - _slideBlend * 7f + _crouchBlend * 12f + _landingCompressBlend * 9f + upperPitch * 0.5f + idleBreath * 1.0f;
+            float baseChestPitch = runForwardPitch * 0.45f + jumpChestPitch - _slideBlend * 5f + upperPitch * 0.5f + idleBreath * 0.8f;
+            float baseUpperChestPitch = upperPitch * 0.25f;
+
+            // Slam-Bounce deep squat keeps spine/chest upright with slight athletic forward lean (~14-16 deg total world lean)
+            float spinePitch = Mathf.Lerp(baseSpinePitch, 9f, deepSquatW);
+            float chestPitch = Mathf.Lerp(baseChestPitch, 6f, deepSquatW);
+            float upperChestPitch = Mathf.Lerp(baseUpperChestPitch, 2f, deepSquatW);
+
             Quaternion desiredSpineRot = _spineBindRot * Quaternion.Euler(
-                runForwardPitch * 0.55f + jumpSpinePitch - _slideBlend * 10f - _slamImpactBlend * 8f + _crouchBlend * 12f + _landingCompressBlend * 9f + upperPitch * 0.5f + idleBreath * 1.0f,
+                spinePitch,
                 jumpCounterTwist * 0.35f + spineCounterYaw,
                 spineCounterRoll + topHeavyRoll * 0.5f);
 
             Quaternion desiredChestRot = _chestBindRot * Quaternion.Euler(
-                runForwardPitch * 0.45f + jumpChestPitch - _slideBlend * 8f - _slamImpactBlend * 6f + upperPitch * 0.5f + idleBreath * 0.8f,
+                chestPitch,
                 jumpCounterTwist * 0.65f + chestCounterYaw,
                 chestCounterRoll + topHeavyRoll * 0.5f);
 
             Quaternion desiredUpperChestRot = _upperChestBindRot * Quaternion.Euler(
-                upperPitch * 0.25f,
+                upperChestPitch,
                 jumpCounterTwist * 0.35f + upperChestCounterYaw,
                 upperChestCounterRoll);
 
+            // Counter-pitch neck & head so eyes stay level during both Slam-Bounce deep squat (forward lean) and seated Ground Slide (back lean)
             float lookPitch = _isDatePoseMode ? 0f : Mathf.Clamp(-_latestState.Pitch * Mathf.Rad2Deg * 0.35f, -25f, 25f);
             float dateHeadTilt = _isDatePoseMode ? Mathf.Sin(_idleTime * 1.3f) * 2.5f : 0f;
-            // Stabilize head cleanly against any residual roll
-            Quaternion desiredHeadRot = _headBindRot * Quaternion.Euler(lookPitch, 0f, dateHeadTilt - topHeavyRoll * 0.5f);
+            float neckCounterPitch = -9.5f * deepSquatW + 9f * _slideBlend;
+            float headCounterPitch = -13.5f * deepSquatW + 12f * _slideBlend;
+            Quaternion desiredNeckRot = _neckBindRot * Quaternion.Euler(neckCounterPitch, 0f, 0f);
+            Quaternion desiredHeadRot = _headBindRot * Quaternion.Euler(lookPitch + headCounterPitch, 0f, dateHeadTilt - topHeavyRoll * 0.5f);
 
-            // --- NATURAL RELAXED IDLE & DYNAMIC PARKOUR ARMS ---
+            // --- NATURAL RELAXED IDLE & DYNAMIC PARKOUR ARMS (WITH OUTWARD TORSO/SKIRT CLEARANCE) ---
+            // Keep shoulders relaxed & poised (no inward downward slump) so arms hang cleanly outside ribcage, hips & wide skirts.
+            float skirtClearance = Mathf.Clamp01(gluteMass - 1.0f);
+            float shoulderOpenZ = 1.0f + skirtClearance * 1.5f + deepSquatW * 1.5f; // ~1.0-2.5 deg normal, subtle lift in squat
             if (_leftShoulder != null)
-                _leftShoulder.localRotation = _lShoulderBindRot * Quaternion.Euler(0f, 0f, 5f);
+                _leftShoulder.localRotation = _lShoulderBindRot * Quaternion.Euler(0f, 0f, -shoulderOpenZ);
             if (_rightShoulder != null)
-                _rightShoulder.localRotation = _rShoulderBindRot * Quaternion.Euler(0f, 0f, -5f);
+                _rightShoulder.localRotation = _rShoulderBindRot * Quaternion.Euler(0f, 0f, shoulderOpenZ);
 
-            float leftDropZ = 78f + idleBreath * 1.2f;
-            float rightDropZ = 78f + idleBreath * 1.2f;
-            float leftPitchX = -4f;
-            float rightPitchX = -4f;
+            // Upper-arm dropZ sits cleanly in ~62-67 deg at idle/walk (~61-65 deg while sprinting)
+            float idleDropBase = 67.0f - skirtClearance * 4.0f; // ~63.0 deg (Solana) to ~67.0 deg (Kora/Lumi)
+            float leftDropZ = idleDropBase + idleBreath * 1.1f;
+            float rightDropZ = idleDropBase + idleBreath * 1.1f;
+            float leftPitchX = -3f;
+            float rightPitchX = -3f;
             float leftElbowFlex = 18f;
             float rightElbowFlex = 18f;
 
-            // 1) Running / sprinting / wall-running opposite-phase arm swing
+            // 1) Walking / Base Run (relaxed arms cleanly outside hips/skirt with light natural swing)
+            //    -> Holding Sprint (Shift): smoothly transitions into an athletic bent-elbow arm pump (~61-65 deg dropZ)
             if (runFactor > 0.01f)
             {
-                float sprintArmBoost = Mathf.Lerp(1.0f, 1.22f, _sprintBlend);
-                float runSwingX = swing * 44f * sprintArmBoost;
-                leftDropZ = Mathf.Lerp(leftDropZ, Mathf.Lerp(74f, 68f, _sprintBlend), runFactor);
-                rightDropZ = Mathf.Lerp(rightDropZ, Mathf.Lerp(74f, 68f, _sprintBlend), runFactor);
-                leftPitchX = Mathf.Lerp(leftPitchX, runSwingX - 4f - _sprintBlend * 6f, runFactor);
-                rightPitchX = Mathf.Lerp(rightPitchX, -runSwingX - 4f - _sprintBlend * 6f, runFactor);
-                float baseElbow = Mathf.Lerp(62f, 78f, _sprintBlend);
-                leftElbowFlex = Mathf.Lerp(leftElbowFlex, baseElbow + Mathf.Max(0f, -swing) * 24f, runFactor);
-                rightElbowFlex = Mathf.Lerp(rightElbowFlex, baseElbow + Mathf.Max(0f, swing) * 24f, runFactor);
+                float walkDrop = 66.5f - skirtClearance * 4.0f;    // ~62.5-66.5 deg
+                float sprintDrop = 64.5f - skirtClearance * 3.5f;  // ~61.0-64.5 deg
+                float targetDrop = Mathf.Lerp(walkDrop, sprintDrop, _sprintBlend);
+
+                float walkSwingX = swing * 20f - 2f;
+                float sprintSwingX = swing * 46f - 10f;
+                float targetLeftPitch = Mathf.Lerp(walkSwingX, sprintSwingX, _sprintBlend);
+                float targetRightPitch = Mathf.Lerp(-swing * 20f - 2f, -swing * 46f - 10f, _sprintBlend);
+
+                float walkElbowBase = 20f;
+                float sprintElbowBase = 64f;
+                float targetBaseElbow = Mathf.Lerp(walkElbowBase, sprintElbowBase, _sprintBlend);
+                float elbowSwingGain = Mathf.Lerp(10f, 20f, _sprintBlend);
+
+                leftDropZ = Mathf.Lerp(leftDropZ, targetDrop, runFactor);
+                rightDropZ = Mathf.Lerp(rightDropZ, targetDrop, runFactor);
+                leftPitchX = Mathf.Lerp(leftPitchX, targetLeftPitch, runFactor);
+                rightPitchX = Mathf.Lerp(rightPitchX, targetRightPitch, runFactor);
+                leftElbowFlex = Mathf.Lerp(leftElbowFlex, targetBaseElbow + Mathf.Max(0f, -swing) * elbowSwingGain, runFactor);
+                rightElbowFlex = Mathf.Lerp(rightElbowFlex, targetBaseElbow + Mathf.Max(0f, swing) * elbowSwingGain, runFactor);
             }
 
-            // 2) Sliding
+            // 2) Seated Ground Slide (C): arms held out & slightly back for balance, cleanly above the floor and outside the skirt
             if (_slideBlend > 0.01f)
             {
-                leftDropZ = Mathf.Lerp(leftDropZ, 54f, _slideBlend);
-                rightDropZ = Mathf.Lerp(rightDropZ, 62f, _slideBlend);
-                leftPitchX = Mathf.Lerp(leftPitchX, 34f, _slideBlend);
-                rightPitchX = Mathf.Lerp(rightPitchX, -24f, _slideBlend);
-                leftElbowFlex = Mathf.Lerp(leftElbowFlex, 32f, _slideBlend);
-                rightElbowFlex = Mathf.Lerp(rightElbowFlex, 52f, _slideBlend);
+                leftDropZ = Mathf.Lerp(leftDropZ, 38f, _slideBlend);
+                rightDropZ = Mathf.Lerp(rightDropZ, 38f, _slideBlend);
+                leftPitchX = Mathf.Lerp(leftPitchX, 22f, _slideBlend);
+                rightPitchX = Mathf.Lerp(rightPitchX, 22f, _slideBlend);
+                leftElbowFlex = Mathf.Lerp(leftElbowFlex, 26f, _slideBlend);
+                rightElbowFlex = Mathf.Lerp(rightElbowFlex, 26f, _slideBlend);
             }
 
             // 3) Velocity-driven Jump Arc Arms (Rising pump -> Apex wide balance -> Falling lift + micro-motion)
@@ -652,36 +768,84 @@ namespace JungleMomentum.Player
             // 6) Landing compression arms
             if (_landingCompressBlend > 0.01f)
             {
-                leftDropZ = Mathf.Lerp(leftDropZ, 66f, _landingCompressBlend);
-                rightDropZ = Mathf.Lerp(rightDropZ, 66f, _landingCompressBlend);
+                leftDropZ = Mathf.Lerp(leftDropZ, 56f, _landingCompressBlend);
+                rightDropZ = Mathf.Lerp(rightDropZ, 56f, _landingCompressBlend);
                 leftElbowFlex = Mathf.Lerp(leftElbowFlex, 42f, _landingCompressBlend);
                 rightElbowFlex = Mathf.Lerp(rightElbowFlex, 42f, _landingCompressBlend);
             }
 
-            // 7) Seated Slam-Bounce Impact arms
-            if (_slamImpactBlend > 0.01f)
+            // 7) Deep Wide Athletic Squat Balance Arms (Exclusively Slam-Bounce impact)
+            //    Extend both arms outward & slightly downward past the wide knees with soft elbow bend and clean skirt/knee clearance
+            if (deepSquatW > 0.01f)
             {
-                leftDropZ = Mathf.Lerp(leftDropZ, 44f, _slamImpactBlend);
-                rightDropZ = Mathf.Lerp(rightDropZ, 44f, _slamImpactBlend);
-                leftPitchX = Mathf.Lerp(leftPitchX, 30f, _slamImpactBlend);
-                rightPitchX = Mathf.Lerp(rightPitchX, 30f, _slamImpactBlend);
-                leftElbowFlex = Mathf.Lerp(leftElbowFlex, 26f, _slamImpactBlend);
-                rightElbowFlex = Mathf.Lerp(rightElbowFlex, 26f, _slamImpactBlend);
+                leftDropZ = Mathf.Lerp(leftDropZ, 52f, deepSquatW);
+                rightDropZ = Mathf.Lerp(rightDropZ, 52f, deepSquatW);
+                leftPitchX = Mathf.Lerp(leftPitchX, -32f, deepSquatW);
+                rightPitchX = Mathf.Lerp(rightPitchX, -32f, deepSquatW);
+                leftElbowFlex = Mathf.Lerp(leftElbowFlex, 32f, deepSquatW);
+                rightElbowFlex = Mathf.Lerp(rightElbowFlex, 32f, deepSquatW);
             }
 
-            Quaternion desiredLUpperArmRot = _lUpperArmBindRot * Quaternion.Euler(leftPitchX, 0f, leftDropZ);
-            Quaternion desiredRUpperArmRot = _rUpperArmBindRot * Quaternion.Euler(rightPitchX, 0f, -rightDropZ);
-            Quaternion desiredLLowerArmRot = _lLowerArmBindRot * Quaternion.Euler(0f, leftElbowFlex, 0f);
-            Quaternion desiredRLowerArmRot = _rLowerArmBindRot * Quaternion.Euler(0f, -rightElbowFlex, 0f);
+            // Subtle outward backswing & lateral hip-sway clearance so elbows/forearms/hands never pass through hips or skirts
+            float leftBackLift = Mathf.Max(0f, leftPitchX) * (0.16f + skirtClearance * 0.06f);
+            float rightBackLift = Mathf.Max(0f, rightPitchX) * (0.16f + skirtClearance * 0.06f);
+            float leftHipClear = Mathf.Max(0f, -lowerSwing) * (4.5f + skirtClearance * 2.5f);
+            float rightHipClear = Mathf.Max(0f, lowerSwing) * (4.5f + skirtClearance * 2.5f);
 
-            // --- LEGS: Run / Sprint Stride -> Continuous Jump Arc (Rising -> Apex -> Falling) -> Landing -> Slide -> Seated Slam ---
+            leftDropZ = Mathf.Clamp(leftDropZ - leftBackLift - leftHipClear, 36f, 67.5f);
+            rightDropZ = Mathf.Clamp(rightDropZ - rightBackLift - rightHipClear, 36f, 67.5f);
+
+            // Subtle outward yaw flare & gentle forearm clearance so hands hang cleanly outside wide tiered skirts & splayed knees
+            float leftOutYaw = Mathf.Lerp(-Mathf.Max(0f, leftPitchX) * (0.14f + skirtClearance * 0.06f), -8f, deepSquatW);
+            float rightOutYaw = Mathf.Lerp(Mathf.Max(0f, rightPitchX) * (0.14f + skirtClearance * 0.06f), 8f, deepSquatW);
+            float skirtForearmOut = skirtClearance * (1f - _sprintBlend * 0.55f) * 2.5f;
+            float leftForearmOut = Mathf.Lerp(skirtForearmOut + Mathf.Max(0f, leftPitchX) * 0.08f, 3.0f, deepSquatW);
+            float rightForearmOut = Mathf.Lerp(skirtForearmOut + Mathf.Max(0f, rightPitchX) * 0.08f, 3.0f, deepSquatW);
+
+            Quaternion desiredLUpperArmRot = _lUpperArmBindRot * Quaternion.Euler(leftPitchX, leftOutYaw, leftDropZ);
+            Quaternion desiredRUpperArmRot = _rUpperArmBindRot * Quaternion.Euler(rightPitchX, rightOutYaw, -rightDropZ);
+            Quaternion desiredLLowerArmRot = _lLowerArmBindRot * Quaternion.Euler(0f, leftElbowFlex, -leftForearmOut);
+            Quaternion desiredRLowerArmRot = _rLowerArmBindRot * Quaternion.Euler(0f, -rightElbowFlex, rightForearmOut);
+
+            // --- SOFT WRIST FOLLOW-THROUGH & RELAXED / ATHLETIC / SQUAT-BALANCE HAND POSING ---
+            float leftArmVel = _poseInitialized && dt > 1e-4f ? (leftPitchX - _prevLeftPitchX) / dt : 0f;
+            float rightArmVel = _poseInitialized && dt > 1e-4f ? (rightPitchX - _prevRightPitchX) / dt : 0f;
+            _prevLeftPitchX = leftPitchX;
+            _prevRightPitchX = rightPitchX;
+
+            float targetLWristLag = Mathf.Clamp(-leftArmVel * 0.055f, -14f, 14f) * (1f - deepSquatW * 0.7f);
+            float targetRWristLag = Mathf.Clamp(-rightArmVel * 0.055f, -14f, 14f) * (1f - deepSquatW * 0.7f);
+            float wristFollowT = 1f - Mathf.Exp(-12f * dt);
+            _leftWristLag = Mathf.Lerp(_leftWristLag, targetLWristLag, wristFollowT);
+            _rightWristLag = Mathf.Lerp(_rightWristLag, targetRWristLag, wristFollowT);
+
+            // Normal resting/sprint wrist softness -> deep squat open palms angled outward & slightly upward for balance
+            float baseHandCupZ = Mathf.Lerp(2.0f, 1.0f, _sprintBlend) + idleBreath * 1.0f;
+            float baseHandTwistX = Mathf.Lerp(-6f, 8f, _sprintBlend);
+            float handCupZ = Mathf.Lerp(baseHandCupZ, -24f, deepSquatW);
+            float handTwistX = Mathf.Lerp(baseHandTwistX, -48f, deepSquatW);
+            Quaternion desiredLHandRot = _lHandBindRot * Quaternion.Euler(handTwistX, _leftWristLag, handCupZ);
+            Quaternion desiredRHandRot = _rHandBindRot * Quaternion.Euler(handTwistX, -_rightWristLag, -handCupZ);
+
+            // --- LEGS: Run / Sprint Stride -> Seated Ground Slide (C) -> Continuous Jump Arc -> Landing -> Deep Wide Athletic Squat (Slam-Bounce only) ---
             float strideAmp = Mathf.Lerp(40f, 48f, _sprintBlend);
-            float lHipX = -swing * strideAmp - _crouchBlend * 38f - _slideBlend * 52f - _landingCompressBlend * 18f;
-            float rHipX = swing * strideAmp - _crouchBlend * 38f + _slideBlend * 12f - _landingCompressBlend * 18f;
-            float lKneeX = Mathf.Max(0f, swing * (strideAmp + 4f)) + _crouchBlend * 62f + _slideBlend * 22f + _landingCompressBlend * 34f;
-            float rKneeX = Mathf.Max(0f, -swing * (strideAmp + 4f)) + _crouchBlend * 62f + _slideBlend * 76f + _landingCompressBlend * 34f;
+            float lHipX = -swing * strideAmp - _crouchBlend * 38f - _landingCompressBlend * 18f;
+            float rHipX = swing * strideAmp - _crouchBlend * 38f - _landingCompressBlend * 18f;
+            float lKneeX = Mathf.Max(0f, swing * (strideAmp + 4f)) + _crouchBlend * 62f + _landingCompressBlend * 34f;
+            float rKneeX = Mathf.Max(0f, -swing * (strideAmp + 4f)) + _crouchBlend * 62f + _landingCompressBlend * 34f;
             float lHipYaw = 0f;
             float rHipYaw = 0f;
+
+            // Seated Ground Slide (C): both legs extended forward along the floor with slight natural knee bend (boots skimming cleanly above y = 0)
+            if (_slideBlend > 0.01f)
+            {
+                lHipX = Mathf.Lerp(lHipX, -96f, _slideBlend);
+                rHipX = Mathf.Lerp(rHipX, -95f, _slideBlend);
+                lKneeX = Mathf.Lerp(lKneeX, 11f, _slideBlend);
+                rKneeX = Mathf.Lerp(rKneeX, 13f, _slideBlend);
+                lHipYaw = Mathf.Lerp(lHipYaw, -5f, _slideBlend);
+                rHipYaw = Mathf.Lerp(rHipYaw, 5f, _slideBlend);
+            }
 
             if (_airBlend > 0.01f)
             {
@@ -723,16 +887,19 @@ namespace JungleMomentum.Player
             lKneeX += swingKneeFlex;
             rKneeX += swingKneeFlex;
 
-            if (_slamImpactBlend > 0.01f)
+            // Deep Wide Athletic Squat (Slam-Bounce impact & Slide-compress):
+            // Thighs flexed sharply up (-112 deg in Hips space), splayed wide (±36 deg abduction/turnout),
+            // deep 124 deg knee bend so knees sit wide to the sides and shins plant feet directly beneath hips on y = 0.
+            if (deepSquatW > 0.01f)
             {
-                lHipX = Mathf.Lerp(lHipX, -96f, _slamImpactBlend);
-                rHipX = Mathf.Lerp(rHipX, -96f, _slamImpactBlend);
-                lKneeX = Mathf.Lerp(lKneeX, 58f, _slamImpactBlend);
-                rKneeX = Mathf.Lerp(rKneeX, 58f, _slamImpactBlend);
-                lHipYaw = Mathf.Lerp(0f, -10f, _slamImpactBlend);
-                rHipYaw = Mathf.Lerp(0f, 10f, _slamImpactBlend);
-                lHipRollZ = Mathf.Lerp(lHipRollZ, 0f, _slamImpactBlend);
-                rHipRollZ = Mathf.Lerp(rHipRollZ, 0f, _slamImpactBlend);
+                lHipX = Mathf.Lerp(lHipX, -112f, deepSquatW);
+                rHipX = Mathf.Lerp(rHipX, -112f, deepSquatW);
+                lKneeX = Mathf.Lerp(lKneeX, 124f, deepSquatW);
+                rKneeX = Mathf.Lerp(rKneeX, 124f, deepSquatW);
+                lHipYaw = Mathf.Lerp(lHipYaw, -36f, deepSquatW);
+                rHipYaw = Mathf.Lerp(rHipYaw, 36f, deepSquatW);
+                lHipRollZ = Mathf.Lerp(lHipRollZ, 0f, deepSquatW);
+                rHipRollZ = Mathf.Lerp(rHipRollZ, 0f, deepSquatW);
             }
 
             Quaternion desiredLUpperLegRot = _lUpperLegBindRot * Quaternion.Euler(lHipX, lHipYaw, lHipRollZ);
@@ -741,10 +908,10 @@ namespace JungleMomentum.Player
             Quaternion desiredRLowerLegRot = _rLowerLegBindRot * Quaternion.Euler(rKneeX, 0f, 0f);
 
             // --- SMOOTH QUATERNION SLERP ACROSS POSE TRANSITIONS ---
-            // Keep Hips/Torso lateral spring tracking crisp (rate 34) since DualMassSystem already simulates
-            // smooth 120 Hz spring lag & overshoot; keep limbs/jumps smooth at rate 20.
-            float limbSlerpRate = _slamImpactBlend > 0.5f ? 26f : 20f;
-            float hipSlerpRate = 34f;
+            // Keep Hips/Torso tracking responsive yet smoothly damped (rate 20) so skirt SpringBones
+            // flow smoothly without sharp lateral snap impulses during strafes and turns.
+            float limbSlerpRate = deepSquatW > 0.35f ? 26f : 18f;
+            float hipSlerpRate = deepSquatW > 0.35f ? 24f : 20f;
             float slerpT = _poseInitialized ? (1f - Mathf.Exp(-limbSlerpRate * dt)) : 1f;
             float hipT = _poseInitialized ? (1f - Mathf.Exp(-hipSlerpRate * dt)) : 1f;
             _poseInitialized = true;
@@ -754,11 +921,14 @@ namespace JungleMomentum.Player
             _smoothedSpineRot = Quaternion.Slerp(_smoothedSpineRot, desiredSpineRot, hipT);
             _smoothedChestRot = Quaternion.Slerp(_smoothedChestRot, desiredChestRot, hipT);
             _smoothedUpperChestRot = Quaternion.Slerp(_smoothedUpperChestRot, desiredUpperChestRot, hipT);
+            _smoothedNeckRot = Quaternion.Slerp(_smoothedNeckRot, desiredNeckRot, hipT);
             _smoothedHeadRot = Quaternion.Slerp(_smoothedHeadRot, desiredHeadRot, hipT);
             _smoothedLUpperArmRot = Quaternion.Slerp(_smoothedLUpperArmRot, desiredLUpperArmRot, slerpT);
             _smoothedRUpperArmRot = Quaternion.Slerp(_smoothedRUpperArmRot, desiredRUpperArmRot, slerpT);
             _smoothedLLowerArmRot = Quaternion.Slerp(_smoothedLLowerArmRot, desiredLLowerArmRot, slerpT);
             _smoothedRLowerArmRot = Quaternion.Slerp(_smoothedRLowerArmRot, desiredRLowerArmRot, slerpT);
+            _smoothedLHandRot = Quaternion.Slerp(_smoothedLHandRot, desiredLHandRot, slerpT);
+            _smoothedRHandRot = Quaternion.Slerp(_smoothedRHandRot, desiredRHandRot, slerpT);
             _smoothedLUpperLegRot = Quaternion.Slerp(_smoothedLUpperLegRot, desiredLUpperLegRot, slerpT);
             _smoothedRUpperLegRot = Quaternion.Slerp(_smoothedRUpperLegRot, desiredRUpperLegRot, slerpT);
             _smoothedLLowerLegRot = Quaternion.Slerp(_smoothedLLowerLegRot, desiredLLowerLegRot, slerpT);
@@ -769,6 +939,7 @@ namespace JungleMomentum.Player
             if (_spine != null) _spine.localRotation = _smoothedSpineRot;
             if (_chest != null) _chest.localRotation = _smoothedChestRot;
             if (_upperChest != null) _upperChest.localRotation = _smoothedUpperChestRot;
+            if (_neck != null) _neck.localRotation = _smoothedNeckRot;
             if (_head != null)
             {
                 _head.localRotation = _smoothedHeadRot;
@@ -778,13 +949,108 @@ namespace JungleMomentum.Player
             if (_rightUpperArm != null) _rightUpperArm.localRotation = _smoothedRUpperArmRot;
             if (_leftLowerArm != null) _leftLowerArm.localRotation = _smoothedLLowerArmRot;
             if (_rightLowerArm != null) _rightLowerArm.localRotation = _smoothedRLowerArmRot;
+            if (_leftHand != null) _leftHand.localRotation = _smoothedLHandRot;
+            if (_rightHand != null) _rightHand.localRotation = _smoothedRHandRot;
             if (_leftUpperLeg != null) _leftUpperLeg.localRotation = _smoothedLUpperLegRot;
             if (_rightUpperLeg != null) _rightUpperLeg.localRotation = _smoothedRUpperLegRot;
             if (_leftLowerLeg != null) _leftLowerLeg.localRotation = _smoothedLLowerLegRot;
             if (_rightLowerLeg != null) _rightLowerLeg.localRotation = _smoothedRLowerLegRot;
 
-            // --- MULTI-SEGMENT DRAPED VEIL CLOTH SWAY ---
+            // --- FLAT PLANTED FEET WITH OUTWARD TOE TURNOUT & EXACT y = 0 FLOOR CONTACT ---
+            if (_leftFoot != null && _rightFoot != null)
+            {
+                Quaternion rootRot = vrmInstance != null ? vrmInstance.transform.rotation : (yawRoot != null ? yawRoot.rotation : transform.rotation);
+                Quaternion desiredLFoot = _lFootBindRot;
+                Quaternion desiredRFoot = _rFootBindRot;
+
+                if (deepSquatW > 0.005f && _leftLowerLeg != null && _rightLowerLeg != null)
+                {
+                    Quaternion flatLWorld = rootRot * Quaternion.Euler(0f, -34f, 0f) * _lFootBindInRoot;
+                    Quaternion flatRWorld = rootRot * Quaternion.Euler(0f, 34f, 0f) * _rFootBindInRoot;
+                    Quaternion flatLLocal = Quaternion.Inverse(_leftLowerLeg.rotation) * flatLWorld;
+                    Quaternion flatRLocal = Quaternion.Inverse(_rightLowerLeg.rotation) * flatRWorld;
+                    desiredLFoot = Quaternion.Slerp(_lFootBindRot, flatLLocal, deepSquatW);
+                    desiredRFoot = Quaternion.Slerp(_rFootBindRot, flatRLocal, deepSquatW);
+                }
+
+                _smoothedLFootRot = Quaternion.Slerp(_smoothedLFootRot, desiredLFoot, slerpT);
+                _smoothedRFootRot = Quaternion.Slerp(_smoothedRFootRot, desiredRFoot, slerpT);
+                _leftFoot.localRotation = _smoothedLFootRot;
+                _rightFoot.localRotation = _smoothedRFootRot;
+
+                // Keep boot/shoe soles planted flush on y = 0 across all 4 cast heights & squash scales (zero floor sink or float)
+                if (deepSquatW > 0.01f && vrmInstance != null)
+                {
+                    float rootY = vrmInstance.transform.position.y;
+                    float targetFootWorldY = rootY + _footBindRootY * vrmInstance.transform.lossyScale.y;
+                    float minFootY = Mathf.Min(_leftFoot.position.y, _rightFoot.position.y);
+                    float deltaWorldY = targetFootWorldY - minFootY;
+                    float parentScaleY = _hips.parent != null ? Mathf.Max(0.25f, _hips.parent.lossyScale.y) : 1f;
+                    _hips.localPosition = _smoothedHipsPos + new Vector3(0f, (deltaWorldY / parentScaleY) * deepSquatW, 0f);
+                }
+            }
+
+            // --- RELAXED RESTING FINGER CURL -> LOOSE ATHLETIC SPRINT FIST / OPEN SQUAT BALANCE PALMS ---
+            UpdateFingerPoses(dt, idleBreath, deepSquatW);
+
+            // --- MULTI-SEGMENT DRAPED VEIL & TAIL CLOTH SWAY ---
             UpdateVeilClothChain(dt);
+            UpdateTailClothChain(dt);
+        }
+
+        private void UpdateFingerPoses(float dt, float idleBreath, float deepSquatW)
+        {
+            float targetFist = _isDatePoseMode ? 0f : Mathf.Clamp01(_sprintBlend) * (1f - deepSquatW);
+            _fistBlend = Mathf.Lerp(_fistBlend, targetFist, 1f - Mathf.Exp(-11f * dt));
+            _squatOpenHandBlend = Mathf.Lerp(_squatOpenHandBlend, _isDatePoseMode ? 0f : deepSquatW, 1f - Mathf.Exp(-16f * dt));
+
+            // Base curl angles: relaxed idle/walk (Prox 20-28, Inter 25-35, Distal 15-20) -> loose sprint fist -> open squat balance palms
+            float breathCurl = idleBreath * 1.6f * (1f - _fistBlend) * (1f - _squatOpenHandBlend);
+            float baseProx = Mathf.Lerp(Mathf.Lerp(23.5f, 58f, _fistBlend), 10f, _squatOpenHandBlend) + breathCurl;
+            float baseInter = Mathf.Lerp(Mathf.Lerp(29.5f, 70f, _fistBlend), 12f, _squatOpenHandBlend) + breathCurl;
+            float baseDistal = Mathf.Lerp(Mathf.Lerp(17.5f, 44f, _fistBlend), 8f, _squatOpenHandBlend);
+
+            // Relaxed inward thumb opposition -> loose fist wrap -> softly opened squat balance thumb
+            float thumbProxY = Mathf.Lerp(Mathf.Lerp(14f, 26f, _fistBlend), 8f, _squatOpenHandBlend);
+            float thumbProxZ = Mathf.Lerp(Mathf.Lerp(26f, 44f, _fistBlend), 14f, _squatOpenHandBlend);
+            float thumbInterZ = Mathf.Lerp(Mathf.Lerp(16f, 34f, _fistBlend), 10f, _squatOpenHandBlend);
+            float thumbDistalZ = Mathf.Lerp(Mathf.Lerp(12f, 24f, _fistBlend), 8f, _squatOpenHandBlend);
+
+            ApplyHandFingers(_leftFingerBones, _leftFingerBinds, isLeft: true, baseProx, baseInter, baseDistal, thumbProxY, thumbProxZ, thumbInterZ, thumbDistalZ);
+            ApplyHandFingers(_rightFingerBones, _rightFingerBinds, isLeft: false, baseProx, baseInter, baseDistal, thumbProxY, thumbProxZ, thumbInterZ, thumbDistalZ);
+        }
+
+        private static void ApplyHandFingers(
+            Transform[] bones,
+            Quaternion[] binds,
+            bool isLeft,
+            float baseProx,
+            float baseInter,
+            float baseDistal,
+            float thumbProxY,
+            float thumbProxZ,
+            float thumbInterZ,
+            float thumbDistalZ)
+        {
+            float sign = isLeft ? 1f : -1f;
+
+            // Thumb (indices 0, 1, 2): tucks cleanly inward alongside index finger (+sign*Z) & curves toward palm (+sign*Y)
+            if (bones[0] != null) bones[0].localRotation = binds[0] * Quaternion.Euler(0f, sign * thumbProxY, sign * thumbProxZ);
+            if (bones[1] != null) bones[1].localRotation = binds[1] * Quaternion.Euler(0f, sign * thumbProxY * 0.6f, sign * thumbInterZ);
+            if (bones[2] != null) bones[2].localRotation = binds[2] * Quaternion.Euler(0f, 0f, sign * thumbDistalZ);
+
+            // Index (1), Middle (2), Ring (3), Little (4): curl inward toward palm around +/-Z with natural cascade
+            for (int f = 1; f < 5; f++)
+            {
+                float cascade = FingerCascade[f];
+                int idx = f * 3;
+                if (bones[idx] != null)
+                    bones[idx].localRotation = binds[idx] * Quaternion.Euler(0f, 0f, sign * baseProx * cascade);
+                if (bones[idx + 1] != null)
+                    bones[idx + 1].localRotation = binds[idx + 1] * Quaternion.Euler(0f, 0f, sign * baseInter * cascade);
+                if (bones[idx + 2] != null)
+                    bones[idx + 2].localRotation = binds[idx + 2] * Quaternion.Euler(0f, 0f, sign * baseDistal * cascade);
+            }
         }
 
         private void ConfigureVrmSpringBones()
@@ -924,17 +1190,20 @@ namespace JungleMomentum.Player
                         continue;
                     }
 
-                    // Normal waist-level skirt springs on other characters
+                    // Normal waist-level skirt springs on other characters (higher drag + softer impulse for smooth lateral flow)
                     if (rootJoint != null && _hips != null && rootJoint.transform.parent != _hips)
                         rootJoint.transform.SetParent(_hips, true);
 
+                    bool isMinimal = _profile != null && _profile.distribution == PhysicsDistributionType.Minimal;
                     for (int i = 0; i < spring.Joints.Count; i++)
                     {
                         VRM10SpringBoneJoint j = spring.Joints[i];
                         if (j == null) continue;
-                        j.m_stiffnessForce = i == 0 ? 0.30f : (i == 1 ? 0.18f : 0.10f);
-                        j.m_dragForce = 0.42f;
-                        j.m_gravityPower = 1.25f;
+                        j.m_stiffnessForce = isMinimal
+                            ? (i == 0 ? 0.55f : (i == 1 ? 0.40f : 0.30f))
+                            : (i == 0 ? 0.24f : (i == 1 ? 0.14f : 0.08f));
+                        j.m_dragForce = isMinimal ? 0.80f : 0.72f;
+                        j.m_gravityPower = isMinimal ? 0.85f : 1.08f;
                         j.m_gravityDir = Vector3.down;
                         j.m_jointRadius = 0.028f;
                     }
@@ -1044,25 +1313,25 @@ namespace JungleMomentum.Player
                 j2Go.transform.localPosition = p2 - p1;
                 j2Go.transform.localRotation = Quaternion.identity;
 
-                // Add VRM10SpringBoneJoint components with relaxed, fluid cloth physics
+                // Add VRM10SpringBoneJoint components with smooth, laterally-damped cloth physics
                 var sj0 = j0Go.AddComponent<VRM10SpringBoneJoint>();
-                sj0.m_stiffnessForce = 0.30f;
-                sj0.m_dragForce = 0.42f;
-                sj0.m_gravityPower = 1.25f;
+                sj0.m_stiffnessForce = 0.24f;
+                sj0.m_dragForce = 0.72f;
+                sj0.m_gravityPower = 1.08f;
                 sj0.m_gravityDir = Vector3.down;
                 sj0.m_jointRadius = 0.032f;
 
                 var sj1 = j1Go.AddComponent<VRM10SpringBoneJoint>();
-                sj1.m_stiffnessForce = 0.18f;
-                sj1.m_dragForce = 0.42f;
-                sj1.m_gravityPower = 1.25f;
+                sj1.m_stiffnessForce = 0.14f;
+                sj1.m_dragForce = 0.72f;
+                sj1.m_gravityPower = 1.08f;
                 sj1.m_gravityDir = Vector3.down;
                 sj1.m_jointRadius = 0.032f;
 
                 var sj2 = j2Go.AddComponent<VRM10SpringBoneJoint>();
-                sj2.m_stiffnessForce = 0.10f;
-                sj2.m_dragForce = 0.42f;
-                sj2.m_gravityPower = 1.25f;
+                sj2.m_stiffnessForce = 0.08f;
+                sj2.m_dragForce = 0.72f;
+                sj2.m_gravityPower = 1.08f;
                 sj2.m_gravityDir = Vector3.down;
                 sj2.m_jointRadius = 0.032f;
 
@@ -1210,6 +1479,81 @@ namespace JungleMomentum.Player
             }
         }
 
+        private void UpdateTailClothChain(float dt)
+        {
+            if (tailChainBones == null || _tailBindRots == null || _tailBonePitch == null) return;
+
+            float speedFactor = Mathf.Clamp01(_latestSpeed / 18f);
+            float wagFreq = _isDatePoseMode ? 2.4f : (3.2f + _latestSpeed * 0.28f);
+            float wagAmp = _isDatePoseMode ? 9.0f : Mathf.Lerp(8.5f, 16.0f, speedFactor);
+            float turnYaw = _isDatePoseMode
+                ? 0f
+                : Mathf.Clamp(-_yawAngVelDeg * 0.08f, -22f, 22f) - _latestLowerLocal.x * 18f;
+            float liftPitch = _isDatePoseMode
+                ? 0f
+                : Mathf.Lerp(0f, 16f, speedFactor) + Mathf.Clamp(-_latestState.Velocity.y * 1.1f, -10f, 18f);
+
+            for (int i = 0; i < tailChainBones.Length && i < _tailBindRots.Length; i++)
+            {
+                Transform bone = tailChainBones[i];
+                if (bone == null) continue;
+
+                float segWeight = 0.45f + 0.35f * i;
+                float wag = Mathf.Sin(_idleTime * wagFreq - i * 0.85f) * wagAmp * segWeight;
+                float targetYaw = Mathf.Clamp(turnYaw * segWeight + wag, -34f, 34f);
+                float targetPitch = Mathf.Clamp(liftPitch * segWeight + Mathf.Cos(_idleTime * wagFreq * 0.6f - i * 0.7f) * 3.5f * segWeight, -20f, 26f);
+
+                float followRate = Mathf.Max(5f, 14f - i * 2.0f);
+                float t = 1f - Mathf.Exp(-followRate * dt);
+                _tailBonePitch[i] = Mathf.Lerp(_tailBonePitch[i], targetPitch, t);
+                _tailBoneYaw[i] = Mathf.Lerp(_tailBoneYaw[i], targetYaw, t);
+
+                bone.localRotation = _tailBindRots[i] * Quaternion.Euler(_tailBonePitch[i], _tailBoneYaw[i], 0f);
+            }
+        }
+
+        /// <summary>
+        /// Ensures Solana's nun headband & draped veil sit flush on her head matching her finalized
+        /// JungleHub alignment even inside Route_Solana_TempleChutes (gameplay & Date Scene) without
+        /// modifying or regenerating any locked scene or mesh assets.
+        /// </summary>
+        private void SyncSolanaVeilAlignment()
+        {
+            if (_head == null) return;
+            Transform veilRoot = _head.Find("Solana_NunVeil");
+            if (veilRoot == null) return;
+
+            Transform headband = veilRoot.Find("VeilHeadband");
+            Transform veilBone0 = veilRoot.Find("VeilBone_0");
+            Transform veilCloth = veilRoot.Find("SolanaVeilCloth");
+
+            // Only sync when still at the unaligned Phase 2 default (0,0,0), preserving any already-aligned Hub values
+            if (headband != null && headband.localPosition.sqrMagnitude < 1e-5f)
+            {
+                veilRoot.localPosition = new Vector3(0f, 0f, -0.017f);
+                veilRoot.localRotation = Quaternion.identity;
+                veilRoot.localScale = Vector3.one;
+
+                headband.localPosition = new Vector3(0f, -0.039f, 0.045f);
+                headband.localRotation = Quaternion.Euler(335.19f, 0f, 0f);
+                headband.localScale = Vector3.one;
+
+                if (veilBone0 != null)
+                {
+                    veilBone0.localPosition = new Vector3(0f, 0.230f, -0.030f);
+                    veilBone0.localRotation = Quaternion.Euler(13.90f, 0f, 0f);
+                    veilBone0.localScale = new Vector3(1.03f, 1.47f, 0.52f);
+                }
+
+                if (veilCloth != null)
+                {
+                    veilCloth.localPosition = new Vector3(0f, 0.080f, 0f);
+                    veilCloth.localRotation = Quaternion.identity;
+                    veilCloth.localScale = Vector3.one;
+                }
+            }
+        }
+
         private void CacheBonesAndMaterials()
         {
             if (humanoidAnimator == null && vrmInstance != null)
@@ -1229,15 +1573,28 @@ namespace JungleMomentum.Player
                 _rightUpperArm = humanoidAnimator.GetBoneTransform(HumanBodyBones.RightUpperArm);
                 _leftLowerArm = humanoidAnimator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
                 _rightLowerArm = humanoidAnimator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+                _leftHand = humanoidAnimator.GetBoneTransform(HumanBodyBones.LeftHand);
+                _rightHand = humanoidAnimator.GetBoneTransform(HumanBodyBones.RightHand);
                 _leftUpperLeg = humanoidAnimator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
                 _rightUpperLeg = humanoidAnimator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
                 _leftLowerLeg = humanoidAnimator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
                 _rightLowerLeg = humanoidAnimator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+                _leftFoot = humanoidAnimator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                _rightFoot = humanoidAnimator.GetBoneTransform(HumanBodyBones.RightFoot);
+
+                for (int i = 0; i < 15; i++)
+                {
+                    _leftFingerBones[i] = humanoidAnimator.GetBoneTransform(LeftFingerHumanBones[i]);
+                    _leftFingerBinds[i] = _leftFingerBones[i] != null ? _leftFingerBones[i].localRotation : Quaternion.identity;
+                    _rightFingerBones[i] = humanoidAnimator.GetBoneTransform(RightFingerHumanBones[i]);
+                    _rightFingerBinds[i] = _rightFingerBones[i] != null ? _rightFingerBones[i].localRotation : Quaternion.identity;
+                }
 
                 if (_hips != null) { _hipsBindPos = _hips.localPosition; _hipsBindRot = _hips.localRotation; }
                 if (_spine != null) _spineBindRot = _spine.localRotation;
                 if (_chest != null) _chestBindRot = _chest.localRotation;
                 if (_upperChest != null) _upperChestBindRot = _upperChest.localRotation;
+                if (_neck != null) _neckBindRot = _neck.localRotation;
                 if (_head != null) _headBindRot = _head.localRotation;
                 if (_leftShoulder != null) _lShoulderBindRot = _leftShoulder.localRotation;
                 if (_rightShoulder != null) _rShoulderBindRot = _rightShoulder.localRotation;
@@ -1245,10 +1602,29 @@ namespace JungleMomentum.Player
                 if (_rightUpperArm != null) _rUpperArmBindRot = _rightUpperArm.localRotation;
                 if (_leftLowerArm != null) _lLowerArmBindRot = _leftLowerArm.localRotation;
                 if (_rightLowerArm != null) _rLowerArmBindRot = _rightLowerArm.localRotation;
+                if (_leftHand != null) _lHandBindRot = _leftHand.localRotation;
+                if (_rightHand != null) _rHandBindRot = _rightHand.localRotation;
                 if (_leftUpperLeg != null) _lUpperLegBindRot = _leftUpperLeg.localRotation;
                 if (_rightUpperLeg != null) _rUpperLegBindRot = _rightUpperLeg.localRotation;
                 if (_leftLowerLeg != null) _lLowerLegBindRot = _leftLowerLeg.localRotation;
                 if (_rightLowerLeg != null) _rLowerLegBindRot = _rightLowerLeg.localRotation;
+                if (_leftFoot != null)
+                {
+                    _lFootBindRot = _leftFoot.localRotation;
+                    if (vrmInstance != null)
+                    {
+                        _lFootBindInRoot = Quaternion.Inverse(vrmInstance.transform.rotation) * _leftFoot.rotation;
+                        _footBindRootY = Mathf.Max(0.03f, vrmInstance.transform.InverseTransformPoint(_leftFoot.position).y);
+                    }
+                }
+                if (_rightFoot != null)
+                {
+                    _rFootBindRot = _rightFoot.localRotation;
+                    if (vrmInstance != null)
+                        _rFootBindInRoot = Quaternion.Inverse(vrmInstance.transform.rotation) * _rightFoot.rotation;
+                }
+
+                SyncSolanaVeilAlignment();
 
                 if (veilChainBones != null)
                 {
@@ -1257,6 +1633,15 @@ namespace JungleMomentum.Player
                     _veilBoneRoll = new float[veilChainBones.Length];
                     for (int i = 0; i < veilChainBones.Length; i++)
                         _veilBindRots[i] = veilChainBones[i] != null ? veilChainBones[i].localRotation : Quaternion.identity;
+                }
+
+                if (tailChainBones != null)
+                {
+                    _tailBindRots = new Quaternion[tailChainBones.Length];
+                    _tailBonePitch = new float[tailChainBones.Length];
+                    _tailBoneYaw = new float[tailChainBones.Length];
+                    for (int i = 0; i < tailChainBones.Length; i++)
+                        _tailBindRots[i] = tailChainBones[i] != null ? tailChainBones[i].localRotation : Quaternion.identity;
                 }
 
                 _allHeadAreaRenderers.Clear();
@@ -1276,7 +1661,11 @@ namespace JungleMomentum.Player
                 {
                     foreach (Renderer r in vrmInstance.GetComponentsInChildren<Renderer>(true))
                     {
-                        if (r == null || _allHeadAreaRenderers.Contains(r)) continue;
+                        if (r == null) continue;
+                        // Prevent low-pose frustum culling (e.g. Face mesh culling during low seated slides / deep squats)
+                        if (r is SkinnedMeshRenderer smr)
+                            smr.updateWhenOffscreen = true;
+                        if (_allHeadAreaRenderers.Contains(r)) continue;
                         string n = r.name.ToLowerInvariant();
                         if (n.Contains("face") || n.Contains("hair") || n.Contains("brow") || n.Contains("lash") || n.Contains("veil") || n.Contains("headband"))
                             _allHeadAreaRenderers.Add(r);

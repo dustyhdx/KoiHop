@@ -12,6 +12,15 @@ EditorBuildSettings:
     path: Assets/_JungleMomentum/Scenes/Route_Solana_TempleChutes.unity
     guid: 70dc11db9b2d4bb4fbe621dda11321d0
   - enabled: 1
+    path: Assets/_JungleMomentum/Scenes/Route_Kora_EmeraldCanopy.unity
+    guid: ea5bd9b1e631aa84e80ed3cd83dfe775
+  - enabled: 1
+    path: Assets/_JungleMomentum/Scenes/Route_Vexa_SunkenMonolith.unity
+    guid: 5d4a224e54a569348b41e34703678a61
+  - enabled: 1
+    path: Assets/_JungleMomentum/Scenes/Route_Lumi_SpireAscent.unity
+    guid: dd76bedc8f6365548b7bf74658211349
+  - enabled: 1
     path: Assets/_JungleMomentum/Scenes/GreyboxArena.unity
     guid: 4cd7a646529b4cd4ca4ec668262091aa
   - enabled: 1
