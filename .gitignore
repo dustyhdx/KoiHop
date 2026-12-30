@@ -1,0 +1,6 @@
+# FMOD Studio temp/user cache
+**/.cache/
+**/.unsaved/
+**/.user/
+*.fmod.log
+fmod_editor.log
