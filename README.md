@@ -1,4 +1,4 @@
-# Momentum Koi 恋
+# KoiHop 恋
 
 A Japanese-style dating sim with Source Engine inspired movement.
 Clear the parkour, beat your score, get the date.
