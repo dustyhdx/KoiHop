@@ -44,27 +44,27 @@ export class Path {
 const spiral = () => { const o = []; for (let i = 0; i <= 26; i++) { const t = i / 26, a = -PI / 2 + t * PI * 3.35, r = mix(80, 17, Math.pow(t, 0.9)); o.push([-10 + cos(a) * r, 62 + sin(a) * r, mix(17, 100, t)]); } return o; };
 export const ROUTES = {
   solana: {
-    name: 'Convent Cliffs', place: 'From the convent to the seawall', width: 11, surface: 'stone', par: 60, two: 88, style: 2600,
+    name: 'Convent Cliffs', place: 'From the convent to the seawall', width: 11, surface: 'stone', par: 60, two: 88, style: 2100,
     points: [[-212, 214, 98], [-196, 182, 95], [-206, 140, 84], [-250, 96, 72], [-268, 44, 60], [-244, -8, 50], [-196, -36, 42], [-150, -30, 34], [-128, -66, 26], [-152, -112, 18], [-146, -152, 11], [-108, -180, 7], [-52, -186, 6.5]],
-    feats: [['drop', 118, 6], ['jump', 172, 6], ['lintel', 214], ['wall', 262, 24], ['drop', 330, 7], ['pole', 378, 15], ['lintel', 430], ['jump', 470, 6], ['drop', 512, 5]],
+    feats: [['drop', 118, 6], ['jump', 172, 6], ['lintel', 214], ['wall', 262, 18], ['drop', 330, 7], ['pole', 378, 12], ['lintel', 430], ['jump', 470, 6], ['drop', 512, 5]],
     stages: ['Bell Court', 'Cloister Steps', 'Gull Gallery', 'Vesper Bends', 'Harbour Run'],
   },
   kora: {
     name: 'Pasture Dash', place: 'High pastures down to Millpond Park', width: 13, surface: 'dirt', par: 58, two: 84, style: 2600,
     points: [[52, 246, 80], [104, 236, 74], [158, 250, 68], [206, 222, 60], [200, 168, 52], [150, 142, 45], [140, 92, 39], [182, 52, 34], [206, 4, 28], [172, -40, 22], [126, -52, 18], [112, -92, 13], [84, -126, 9]],
-    feats: [['jump', 88, 8], ['pole', 158, 15], ['jump', 226, 8], ['drop', 282, 5], ['wall', 340, 22], ['jump', 410, 8], ['pole', 462, 15], ['jump', 520, 8]],
+    feats: [['jump', 88, 8], ['pole', 158, 12], ['jump', 226, 8], ['drop', 282, 5], ['wall', 340, 18], ['jump', 410, 8], ['pole', 462, 12], ['jump', 520, 8]],
     stages: ['Cloud Pasture', 'Orchard Turn', 'Willow Hollow', 'Mill Race', 'Millpond'],
   },
   vexa: {
     name: 'Sunken Monoliths', place: 'Old quarry to the black beach', width: 12, surface: 'slab', par: 60, two: 88, style: 2600,
     points: [[284, 236, 100], [292, 188, 91], [268, 142, 80], [254, 100, 70], [284, 62, 60], [296, 14, 50], [262, -18, 41], [246, -60, 32], [282, -92, 24], [276, -138, 15], [234, -166, 8], [186, -178, 5]],
-    feats: [['drop', 66, 7], ['wall', 120, 24], ['pole', 188, 15], ['drop', 236, 6], ['wall', 288, 24], ['pole', 352, 15], ['drop', 404, 6], ['wall', 440, 22]],
+    feats: [['drop', 66, 7], ['wall', 120, 18], ['pole', 188, 12], ['drop', 236, 6], ['wall', 288, 18], ['pole', 352, 12], ['drop', 404, 6], ['wall', 440, 18]],
     stages: ['Quarry Rim', 'Broken Giants', 'The Long Wall', 'Deep Cut', 'Black Beach'],
   },
   lumi: {
     name: 'Spire Ascent', place: 'Up the vine spire to the summit court', width: 9, surface: 'plank', par: 62, two: 90, style: 2600,
     points: spiral(),
-    feats: [['jump', 70, 6], ['pole', 122, 15], ['wall', 176, 20], ['jump', 236, 6], ['pole', 286, 15], ['wall', 334, 20], ['jump', 388, 6], ['pole', 430, 15]],
+    feats: [['jump', 70, 6], ['pole', 122, 12], ['wall', 176, 18], ['jump', 236, 6], ['pole', 286, 12], ['wall', 334, 18], ['jump', 388, 6], ['pole', 430, 12]],
     stages: ['Vine Gate', 'First Turn', 'Windward Side', 'High Ledges', 'Summit'],
   },
 };
@@ -88,13 +88,13 @@ export function buildWorld() {
   const routes = {}; for (const [k, r] of Object.entries(ROUTES)) routes[k] = { id: k, ...r, path: new Path(r.points, r.width) };
   const roads = ROADS.map(p => new Path(p, 5)), river = new Path(RIVER, 9);
 
+  // Drops: the path height steps down over 2 m. Runs before the levelling below, which would otherwise leave a hidden step at the decks
+  for (const r of Object.values(routes)) for (const [t, s, d] of r.feats) if (t === 'drop') r.path.s.forEach((p, i) => { p[2] += d * (0.5 - smooth(s - 1, s + 1, i)) * smooth(0, 1, 1 - abs(i - s) / 55); });
   // Every gap gets a straight, level approach and landing, so crossings are fair at any speed
   for (const r of Object.values(routes)) { const P = r.path.s; for (const [t, s, len] of r.feats) { if (t === 'drop' || t === 'lintel') continue;
     const i0 = max(0, s - 16), i1 = min(P.length - 1, s + len + 16), a = [...P[i0]], b = [...P[i1]], mid = (P[s][2] + P[s + len][2]) / 2;
     for (let i = i0; i <= i1; i++) { const u = (i - i0) / (i1 - i0), k = smooth(0, 5, i - i0) * smooth(0, 5, i1 - i); P[i][0] = mix(P[i][0], mix(a[0], b[0], u), k); P[i][1] = mix(P[i][1], mix(a[1], b[1], u), k); }
     for (let i = max(0, s - 26); i < min(P.length, s + len + 26); i++) { const d = i < s ? s - i : max(0, i - s - len); P[i][2] = mix(P[i][2], mid, 1 - smooth(5, 26, d)); } } }
-  // Drops: the path height steps down over 2 m
-  for (const r of Object.values(routes)) for (const [t, s, d] of r.feats) if (t === 'drop') r.path.s.forEach((p, i) => { p[2] += d * (0.5 - smooth(s - 1, s + 1, i)) * smooth(0, 1, 1 - abs(i - s) / 55); });
   // Spire summit and starts are level
   for (const r of Object.values(routes)) { const P = r.path.s, a = P[10][2], b = P[P.length - 14][2]; P.forEach((p, i) => { p[2] = mix(a, p[2], smooth(4, 18, i)); p[2] = mix(p[2], b, smooth(P.length - 24, P.length - 12, i)); }); }
 
@@ -158,7 +158,7 @@ export function buildWorld() {
       put(r.path.at(s - 2.6), ya, 0, 0, w + 0.9, 3.1, a.y - depth, r.path.at(s - 0.5).y + 0.08, { style: 'deck' });
       put(r.path.at(s + len + 2.6), yb, 0, 0, w + 0.9, 3.1, b.y - depth, r.path.at(s + len + 0.5).y + 0.08, { style: 'deck' });
       if (t === 'pole') { const q = r.path.at(s - 1.6); poles.push({ id: r.id + s, x: q.x + cos(yaw) * 1.1, y: q.y, z: q.z - sin(yaw) * 1.1, height: 9 }); if (len > 21) { put(c, yaw, 0, 0, 2.6, 2.6, c.y - depth - 2, c.y - 0.6, { style: 'pillar' }); } }
-      if (t === 'wall') for (const e of [-1, 1]) put(c, yaw, e * 2.4, 0, 0.6, len / 2 + 3.5, c.y - depth, c.y + 6.5, { wall: true, style: 'mural' });
+      if (t === 'wall') for (const e of [-1, 1]) put(c, yaw, e * 2.0, /* inner faces 1.4 m out, so a wall always catches her, even dead centre */ 0, 0.6, len / 2 + 3.5, c.y - depth, c.y + 6.5, { wall: true, style: 'mural' });
     }
     // Checkpoints: four, nudged off gaps
     const L = r.path.length; r.checks = [0.2, 0.4, 0.6, 0.8].map(f => { let s = L * f; for (let g = 0; g < 4; g++) for (const [t, q, len = 0] of r.feats) if (t !== 'lintel' && s > q - 14 && s < q + (t === 'drop' ? 12 : len + 9)) s = q + (t === 'drop' ? 13 : len + 10); return s; });

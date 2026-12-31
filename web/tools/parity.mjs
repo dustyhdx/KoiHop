@@ -1,6 +1,7 @@
 // Runs the same inputs through the C# original (via mono) and the JS port and reports the worst difference.
 import fs from 'fs'; import { execSync } from 'child_process';
-import { step, createState, prepBox, prepRamp, DT } from '../src/physics.js'; import { DualMass } from '../src/dualmass.js'; import { PROFILES, modifiers, springs } from '../src/profiles.js';
+import { step, createState, prepBox, prepRamp, DT, FEEL } from '../src/physics.js'; import { DualMass } from '../src/dualmass.js'; import { PROFILES, modifiers, springs } from '../src/profiles.js';
+FEEL.on = false; // compare against the untouched C# rules
 const dir = '/tmp/parity', here = new URL('.', import.meta.url).pathname, src = here + '../../Unity Projects/JungleMomentum/Assets/_JungleMomentum/Scripts';
 fs.mkdirSync(dir, { recursive: true });
 const A = ['r -8 8 0 40 0 14 z+ 0 0', 'b -8 8 11 14 40 60 0 0', 'r -8 8 60 110 0 14 z- 0 0', 'b 6 8 0 14 115 170 1 0', 'b -8 -6 0 14 115 170 1 0', 'p a 0 0 180 15', 'p b 3 6 205 15', 'b -10 14 3 6 215 250 0 12', 'r -30 -10 210 250 0 8 x- 20 6', 'b 20 22 0 12 150 220 1 15', 'b -40 -30 0 1 -60 60 0 0'];

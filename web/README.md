@@ -40,3 +40,21 @@ Set in `applyQuality()` in `src/game.js`. Every row also has its own switch in t
 
 ## Sound
 Only the voice lines play. Every gameplay moment fires an event, so sound can be added with `game.on('slam', e => ...)`. Names: jump, land, sprintStart, sprintStop, slide, wallRun, wallKick, pole, slam, whip, checkpoint, finish, dateChoice, mode.
+
+## Movement feel
+
+Bunny hopping with air strafing is meant to be the fastest way to travel. Slides, wall runs and poles keep or redirect speed.
+
+| What | Where |
+| --- | --- |
+| Slide boost, friction, freshness, downhill pull and cap, wall gain, air pickup | `FEEL` at the top of `src/physics.js` (`FEEL.on = false` gives the plain C# rules, which `tools/parity.mjs` uses) |
+| How fast she blends into each animation state | `BLEND` at the top of `src/hero.js` |
+| Hold to hop, touch strafe strength | `read()` in `src/input.js` |
+| Button size and place | `#k-jump`, `#k-slide`, `#k-pole` in `index.html` |
+| Gaps, walls, star times and style targets | `ROUTES` in `src/world.js` |
+
+Animation only reads physics. During wall runs her model is drawn up to 1.2 m closer to the wall than her physics position so hand and feet reach it.
+In her model space +X is her LEFT, the opposite of Unity, so lean and roll signs copied from the C# must be flipped.
+
+Checks: `node tools/feel.mjs` (balance table), `node tools/bot.mjs` (routes and checkpoint restarts, `PLAIN=1` without speed slides), and
+`tools/play.py` with `wallside`, `gait`, `hold`, `hold_port`, `poses`, `ingame`.

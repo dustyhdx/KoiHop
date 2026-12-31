@@ -12,6 +12,20 @@ export const K = {
   PoleRadius: 5.5, PoleMult: 1.18, PoleMin: 16.5, PoleMax: 22, PoleUp: 9.2, PoleUpAssist: 6.2, PoleMaxUp: 21, PoleCooldown: 0.45, PoleChain: 0.08,
   SoftCap: 32, HardCap: 36, SoftDrag: 4.5, MaxUp: 23, Terminal: -42,
 };
+// Web movement balance: bunny hopping is the fastest way to travel, everything else keeps or redirects speed.
+// Set FEEL.on = false to get the unmodified C# behaviour back (tools/parity.mjs does).
+export const FEEL = {
+  on: true,
+  slideGain: 1.1,         // m/s a fresh slide adds on flat ground...
+  slideGainCap: 1.06,     // ...but never past this multiple of her own run speed, and nothing if she is already faster
+  slideFresh: 2.2,        // seconds until a slide is fully fresh again; sooner means less boost and more friction
+  slideFriction: 1.0,     // flat slide friction (C#: 0.95), still scaled per heroine
+  slideStale: 3.2,        // extra friction multiplier for a completely stale slide
+  slideDownAccel: 16,     // downhill pull (C#: 42)
+  slideDownCap: 17,       // m/s a downhill slide can reach by itself, scaled a little per heroine
+  airPickup: 9,           // m/s2 towards run speed while airborne and slower than it, so held hops work from a standstill
+  wallGainCap: 14,        // wall runs speed her up to about this, then only keep what she brings
+};
 const { sin, cos, sqrt, abs, min, max, exp } = Math;
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const clamp01 = v => clamp(v, 0, 1);
@@ -40,7 +54,7 @@ export function createState(pos, yaw = 0) {
   return {
     pos: { ...pos }, vel: { x: 0, y: 0, z: 0 }, yaw, pitch: 0, grounded: true, coyote: K.Coyote, buffer: 0,
     height: K.Stand, eye: K.StandEye, sliding: false, crouching: false, sprinting: false, sprintBlend: 0,
-    lean: 0, leanOffset: 0, roll: 0, slideCd: 0, fovPulse: 0, wallRunning: false, wallN: { x: 0, z: 0 }, wallSide: 0,
+    lean: 0, leanOffset: 0, roll: 0, slideCd: 0, slideFresh: 1, slideStale: 0, fovPulse: 0, wallRunning: false, wallN: { x: 0, z: 0 }, wallSide: 0,
     wallCd: 0, poleCd: 0, lastPole: null, nearPole: null, slingshot: 0, peak: 0,
   };
 }
@@ -113,6 +127,12 @@ function slopeUnder(st, arena) {
   return s;
 }
 
+// Speed when a slide starts, shared by "crouch while running" and "land into a slide"
+function slideStart(st, speed, m, legacy) {
+  if (!FEEL.on) return legacy;
+  const run = K.Walk * K.Sprint * m.sprint, f = st.slideFresh; st.slideStale = 1 - f; st.slideFresh = 0;
+  return speed >= run ? speed : max(speed, min(speed + FEEL.slideGain * f, run * FEEL.slideGainCap));
+}
 function near(arena, x, z) { return arena.query ? arena.query(x, z) : arena.boxes; }
 
 function canStand(p, boxes) {
@@ -134,7 +154,7 @@ function probeWall(p, dx, dz, py, dist, arena, boxes) {
     const lx = toLX(b, p.x - b.cx, p.z - b.cz), lz = toLZ(b, p.x - b.cx, p.z - b.cz);
     const a = abs(lx + b.hx), c = abs(lx - b.hx), d = abs(lz + b.hz), e = abs(lz - b.hz), m = min(a, c, d, e);
     const nx = m === a ? -1 : m === c ? 1 : 0, nz = nx ? 0 : m === d ? -1 : 1;
-    return { x: nx * b.c + nz * b.s, z: -nx * b.s + nz * b.c };
+    return { x: nx * b.c + nz * b.s, z: -nx * b.s + nz * b.c, d: m }; // d: distance to the wall, only used to place her hand and feet
   }
   if (arena.terrain && arena.terrain.cliff) return arena.terrain.cliff(p, x, z, py);
   return null;
@@ -168,7 +188,7 @@ function nearestPole(p, poles) {
 export function step(st, input, arena, rawDt = DT, m = DEFAULT_MODS) {
   const dt = clamp(rawDt, 0.0001, 0.05), v = st.vel, ev = { impact: 0, gravity: 0 };
   const boxes = near(arena, st.pos.x, st.pos.z);
-  st.slideCd = max(0, st.slideCd - dt); st.wallCd = max(0, st.wallCd - dt);
+  st.slideCd = max(0, st.slideCd - dt); if (!st.sliding) st.slideFresh = min(1, st.slideFresh + dt / FEEL.slideFresh); st.wallCd = max(0, st.wallCd - dt);
   st.poleCd = max(0, st.poleCd - dt); st.slingshot = max(0, st.slingshot - dt);
   st.fovPulse *= exp(-7.5 * dt); if (st.fovPulse < 0.05) st.fovPulse = 0;
   st.buffer = input.jump ? K.Buffer : max(0, st.buffer - dt);
@@ -189,7 +209,8 @@ export function step(st, input, arena, rawDt = DT, m = DEFAULT_MODS) {
   if (pole && poleReady && wantsPole) {
     const cp = cos(st.pitch), ay = sin(st.pitch);
     const top = min(K.HardCap, K.PoleMax * m.poleSpeed);
-    const launch = min(top, max(prevSpeed * K.PoleMult * lerp(1, m.poleSpeed, 0.5), K.PoleMin * m.poleSpeed));
+    let launch = min(top, max(prevSpeed * K.PoleMult * lerp(1, m.poleSpeed, 0.5), K.PoleMin * m.poleSpeed));
+    if (FEEL.on) launch = max(launch, min(prevSpeed, K.HardCap)); // a pole never slows down a fast hop chain
     v.x = sy * cp * launch; v.z = cy * cp * launch;
     const minUp = st.pitch >= -0.05 ? K.PoleUp * m.poleUp : 3.5;
     v.y = min(min(K.MaxUp, K.PoleMaxUp * m.poleUp), max(ay * launch + K.PoleUpAssist * m.poleUp, minUp));
@@ -206,7 +227,7 @@ export function step(st, input, arena, rawDt = DT, m = DEFAULT_MODS) {
     if (st.grounded && !st.sliding && ((!st.crouching && pre >= K.SlideEntry) || (input.crouch && downhill && pre >= 2))) {
       st.sliding = true; ev.slide = true;
       const dx = pre > 0.1 ? v.x / pre : sy, dz = pre > 0.1 ? v.z / pre : cy;
-      const s = st.slideCd <= 0 ? min(K.SlideMax, max(pre * 1.12, K.SlideBoost)) : pre;
+      const s = slideStart(st, pre, m, st.slideCd <= 0 ? min(K.SlideMax, max(pre * 1.12, K.SlideBoost)) : pre);
       v.x = dx * s; v.z = dz * s; st.slideCd = 0.35;
     }
     st.crouching = true; st.height = K.Crouch;
@@ -236,7 +257,7 @@ export function step(st, input, arena, rawDt = DT, m = DEFAULT_MODS) {
         st.wallRunning = true; st.wallN = hit.n; st.wallSide = hit.side;
         if (!wasWall) {
           ev.wallRun = true;
-          const b = min(K.HardCap, max(tl * K.WallEntry * m.wallMomentum, 11.5 * m.wallMomentum));
+          const gain = max(tl * K.WallEntry * m.wallMomentum, 11.5 * m.wallMomentum), b = min(K.HardCap, FEEL.on ? max(tl, min(gain, FEEL.wallGainCap * m.wallMomentum)) : gain);
           v.x = tx / tl * b; v.z = tz / tl * b;
         } else if (dn > 0 && dn < 4.5) { v.x = tx; v.z = tz; }
         if (v.y < wallClamp) v.y = wallClamp;
@@ -263,11 +284,11 @@ export function step(st, input, arena, rawDt = DT, m = DEFAULT_MODS) {
     if (st.sliding) {
       const down = ramp ? v.x * ramp.downX + v.z * ramp.downZ : -1;
       if (ramp && down >= -0.5 && ramp.slope > (arena.terrain ? 0.06 : -1)) {
-        const b = K.SlideDownhill * m.downhill * max(ramp.slope, arena.terrain ? 0 : 0.18) * dt;
+        const was = hSpeed(v), b = (FEEL.on ? FEEL.slideDownAccel : K.SlideDownhill) * m.downhill * max(ramp.slope, arena.terrain ? 0 : 0.18) * dt;
         v.x += ramp.downX * b; v.z += ramp.downZ * b;
-        const n = hSpeed(v); if (n > K.SlideMax) { v.x *= K.SlideMax / n; v.z *= K.SlideMax / n; }
+        const n = hSpeed(v), cap = FEEL.on ? max(was, FEEL.slideDownCap * Math.pow(m.downhill, 0.25)) : K.SlideMax; if (n > cap) { v.x *= cap / n; v.z *= cap / n; }
       } else {
-        let f = K.SlideFriction * m.slideFric;
+        let f = (FEEL.on ? FEEL.slideFriction * (1 + FEEL.slideStale * st.slideStale) : K.SlideFriction) * m.slideFric;
         if (abs(m.flatCoast - 1) > 0.001) f *= lerp(1, m.flatCoast, 0.45);
         friction(v, f, dt);
       }
@@ -324,6 +345,10 @@ export function step(st, input, arena, rawDt = DT, m = DEFAULT_MODS) {
     if (wm > 0) {
       const w = min(max(K.Walk * wm, 0), K.MaxAirWish * lerp(1, m.airControl, 0.35));
       accelerate(v, wx, wz, w, K.AirAccel * m.airAccel * m.airControl, dt);
+      if (FEEL.on) { // catch up to run speed in the air; does nothing once she is faster, so strafing alone builds hop speed
+        const top = K.Walk * (input.sprint ? K.Sprint * m.sprint : 1), s = hSpeed(v), add = top * wm - (v.x * wx + v.z * wz);
+        if (s < top && add > 0) { const a = min(add, FEEL.airPickup * lerp(1, m.zeroStart, 0.35) * dt); v.x += wx * a; v.z += wz * a; const n = hSpeed(v); if (n > top) { v.x *= top / n; v.z *= top / n; } }
+      }
       if (m.airControl > 1.05) {
         const s = hSpeed(v);
         if (s > 3.5) {
@@ -360,7 +385,7 @@ export function step(st, input, arena, rawDt = DT, m = DEFAULT_MODS) {
     if (ls >= K.SlideMin || (ld && ls >= 1.5)) {
       st.sliding = st.crouching = true; st.height = K.Crouch; ev.slide = true;
       if (st.slideCd <= 0 && ls >= K.SlideEntry) {
-        const t = min(K.SlideMax, max(ls, K.SlideBoost)); v.x *= t / ls; v.z *= t / ls; st.slideCd = 0.35;
+        const t = slideStart(st, ls, m, min(K.SlideMax, max(ls, K.SlideBoost))); v.x *= t / ls; v.z *= t / ls; st.slideCd = 0.35;
       }
     }
   }
