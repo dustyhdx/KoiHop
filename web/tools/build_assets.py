@@ -11,6 +11,10 @@ CHARS = ['Solana', 'Kora', 'Vexa', 'Lumi']
 DT = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
 
+def pack(path, data):
+    """Base64 in JSON: some static hosts refuse .glb and .bin files, every one serves JSON."""
+    import base64; open(path, 'w').write('{"b64":"' + base64.b64encode(data).decode() + '"}')
+
 def optimise(name):
     d = open(f'{JM}/Art/Characters/{name}/{name}.vrm', 'rb').read()
     n = struct.unpack('<I', d[12:16])[0]; j = json.loads(d[20:20 + n]); B = d[28 + n:]
@@ -127,8 +131,8 @@ def optimise(name):
     while len(blob) % 4: blob.append(0)
     j['buffers'][0]['byteLength'] = len(blob)
     js = json.dumps(j, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4)
-    f = f'{OUT}/{name.lower()}.glb'
-    open(f, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(js) + len(blob)) + struct.pack('<I4s', len(js), b'JSON') + js + struct.pack('<I4s', len(blob), b'BIN\0') + blob)
+    f = f'{OUT}/{name.lower()}.glb.json'
+    pack(f, struct.pack('<4sII', b'glTF', 2, 28 + len(js) + len(blob)) + struct.pack('<I4s', len(js), b'JSON') + js + struct.pack('<I4s', len(blob), b'BIN\0') + blob)
     print(name, os.path.getsize(f) // 1024, 'KB', keys)
 
 
@@ -204,7 +208,7 @@ def spots():
 
 def veil():
     """Solana's nun veil, shrink-wrapped around her actual hair so it sits on her head. Model space, +Z is forward."""
-    d = open(OUT + '/solana.glb', 'rb').read(); k = struct.unpack('<I', d[12:16])[0]; j = json.loads(d[20:20 + k]); B = d[28 + k:]
+    import base64; d = base64.b64decode(json.load(open(OUT + '/solana.glb.json'))['b64']); k = struct.unpack('<I', d[12:16])[0]; j = json.loads(d[20:20 + k]); B = d[28 + k:]
     def pos(p): a = j['accessors'][p['attributes']['POSITION']]; v = j['bufferViews'][a['bufferView']]; return np.frombuffer(B, np.float32, a['count'] * 3, v['byteOffset']).reshape(-1, 3)
     H = np.concatenate([pos(p) for m in j['meshes'] for p in m['primitives'] if 'HAIR' in j['materials'][p['material']]['name'] or 'Face_00_SKIN' in j['materials'][p['material']]['name']])
     C = np.array([0, 1.565, -.01]); R = H - C; up = R[R[:, 1] > -.12]; L = np.linalg.norm(up, axis=1); U = up / L[:, None]
@@ -266,7 +270,7 @@ def voice():
                     top = max(arr.max(), .01); lips = ''.join(chr(48 + int(x / top * 9)) for x in arr)
                 idx[v] = [len(blob), len(mp3), lips]; blob += mp3
             h = json.dumps(idx, separators=(',', ':')).encode()
-            open(f'{OUT}/voice_{c.lower()}_{num}.bin', 'wb').write(struct.pack('<I', len(h)) + h + blob)
+            pack(f'{OUT}/voice_{c.lower()}_{num}.json', struct.pack('<I', len(h)) + h + blob)
         data[c.lower()] = o; print(c, [(d['title'], len(d['beats'])) for d in o['dates']], {k: len(v) for k, v in cues.items()})
     open(ROOT + '/web/src/script-data.js', 'w').write('// Generated from Resources/Dialogue by tools/build_assets.py\nexport const SCRIPTS = ' + json.dumps(data, ensure_ascii=False, indent=0) + ';\n')
 

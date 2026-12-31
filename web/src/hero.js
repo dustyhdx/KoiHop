@@ -4,6 +4,7 @@ import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '../vendor/three-vrm.module.min.js';
 import { Build, KIND, PAL } from './scenery.js';
 import { hSpeed, clamp, clamp01, K } from './physics.js';
+import { fetchPack } from './audio.js';
 import { PROFILES, modifiers } from './profiles.js';
 const { sin, cos, abs, max, min, PI, exp } = Math;
 const BONES = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot'];
@@ -16,7 +17,7 @@ let veilData; const cache = new Map();
 export async function loadHero(id, atmo, onProgress) {
   if (cache.has(id)) return cache.get(id);
   const keep = self.createImageBitmap; self.createImageBitmap = undefined; let g;
-  try { g = await loader.loadAsync(`./assets/${id}.glb`, e => onProgress?.(e.loaded, e.total)); } finally { self.createImageBitmap = keep; }
+  try { g = await loader.parseAsync(await fetchPack(`./assets/${id}.glb.json`, onProgress || (() => { }), { solana: 3.49e6, kora: 2.66e6, vexa: 3.91e6, lumi: 2.79e6 }[id]), './assets/'); } finally { self.createImageBitmap = keep; }
   if (id === 'solana' && !veilData) veilData = await (await fetch('./assets/veil.json')).json();
   const h = new Hero(id, g.userData.vrm, atmo); cache.set(id, h);
   for (const [k, v] of cache) if (cache.size > 2 && k !== id) { v.dispose(); cache.delete(k); break; } // two at most: iPhone Safari reloads tabs that use too much memory
