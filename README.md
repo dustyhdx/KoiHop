@@ -13,7 +13,7 @@ Clear the parkour, beat your score, get the date.
 - **Anime look:** toon shading
 ## Engine
 
-Unity
+Unity 6.7
 
 ## Getting Started
 
@@ -28,12 +28,12 @@ Unity
 | **Hold Sprint** | Sprint | Hold-to-sprint (no Dash); 34–38 m/s max velocity cap |
 | **C** | Seated Slide | Use on slopes/chutes or to clear low gaps |
 | **V** | Toggle First-Person POV | Forehead-anchored 1st-person view (with live FOV slider); toggles back to 360° 3rd-person orbit |
-| **TAB** | Smartphone Hub / Date UI | Route launchpad, profiles, dates, and settings toggles (Impact Flashes, Dynamic Camera Roll, FOV) |
-| **H** / **Esc** | Return to Hub / Pause | Pause menu or hub return (triggers Wipeout layer/camera sanitization) |
+| **TAB** | Smartphone Hub / Date UI | Route launchpad, profiles, dates, and settings toggles (Dynamic Camera Roll, FOV) |
+| **H** / **Esc** | Return to Hub / Pause |
 
 ### Movement Kit (Context / Combo)
-- **Slam-Bounce:** Deep-squat plunge/rebound (0 Jump Pads across routes)
-- **Wall-Runs & Wall-Kicks:** Cliff faces and rock chimneys
+- **Slam-Bounce:** Deep-squat plunge/rebound
+- **Wall-Runs & Wall-Kicks:** Run across walls and kick off them 
 - **Speed Poles & Inertia Whips:** Momentum traversal and combo variety (D → C → B → A → S → SS → SSS)
 
 ## Status
