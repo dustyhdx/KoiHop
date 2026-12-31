@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Drives the real page at iPhone size in headless Chrome. Usage: play.py scenario [out-prefix]"""
-import sys, time
+import sys, time, os
 from playwright.sync_api import sync_playwright
 sc = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else '/tmp/play'; URL = 'http://localhost:8123/index.html'
 size = {'width': 844, 'height': 390} if 'port' not in sc or sc == 'portraits' else {'width': 390, 'height': 844}

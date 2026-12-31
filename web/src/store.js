@@ -1,6 +1,6 @@
 // Saves, settings and style scoring (StyleComboTracker.cs and the star rules from RouteRunManager.cs)
-const KEY = 'koihop.save.v1'; const base = () => ({ hero: 'solana', runs: {}, dates: {}, set: { sens: 1, strafe: true, bhop: true, follow: true, voice: 1, quality: 'auto', left: false, inv: false }, seen: {} });
-export const save = base(); try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { Object.assign(save, d); save.set = { ...base().set, ...d.set }; } } catch { }
+const KEY = 'koihop.save.v1'; const base = () => ({ hero: 'solana', runs: {}, dates: {}, set: { sens: 1, strafe: true, bhop: true, follow: true, voice: 1, quality: 'auto', left: false, inv: false, fps: false, fx: { blur: false } }, seen: {} });
+export const save = base(); try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { Object.assign(save, d); save.set = { ...base().set, ...d.set, fx: { ...base().set.fx, ...d.set?.fx } }; } } catch { }
 export const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
 export const stars = id => save.runs[id]?.stars || 0, hearts = id => save.dates[id] || 0;
 // Date n opens once date n-1 is done and the route has n stars

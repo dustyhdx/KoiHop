@@ -2,7 +2,9 @@
 // Modelled in physics space (x, y up, z forward) and mirrored once when the mesh is finished.
 import * as THREE from 'three';
 import { rng, TOWN, fbm } from './world.js';
-import { canvasTex } from './gfx.js';
+import { canvasTex, trackSurface, FOG_FN } from './gfx.js';
+import { SURF_PARS, SURF_END } from './surface.js';
+import { HALF, SIZE, CELL } from './world.js';
 export const KIND = { flat: 0, stone: 1, plaster: 2, roof: 3, wood: 4, moss: 5, glow: 6, cloth: 7, metal: 8 };
 const { sin, cos, PI, max, min, hypot, abs } = Math;
 
@@ -31,10 +33,10 @@ export class Build {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(NN, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('kind', new THREE.Float32BufferAttribute(this.k, 1)); g.setIndex(this.i); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.castShadow = cast; m.receiveShadow = true; return m; }
 }
 
-export function archMaterial(atmo, detail) {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => { s.uniforms.detail = detail; s.uniforms.glow = atmo.u.glow; s.uniforms.time = atmo.u.time;
+export function archMaterial(atmo, T) {
+  const m = trackSurface(new THREE.MeshLambertMaterial({ vertexColors: true })); m.defines = { HUMID: '' }; m.onBeforeCompile = s => { Object.assign(s.uniforms, atmo.su, { nRock: T.U.nRock, nBark: T.U.nBark, heightTex: T.U.heightTex }); s.uniforms.detail = T.U.detail; s.uniforms.glow = atmo.u.glow; s.uniforms.time = atmo.u.time;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float kind; varying float vK; varying vec3 vP, vNw; uniform float time;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK = kind; vP = (modelMatrix * vec4(position, 1.)).xyz; vNw = mat3(modelMatrix) * normal; if (kind > 6.5 && kind < 7.5) transformed += normal * sin(time * 2.2 + position.x * 1.3 + position.y * 2.) * .06;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vK; varying vec3 vP, vNw; uniform sampler2D detail; uniform float glow; float hs(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 4375.85); }').replace('#include <color_fragment>', `
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vK; varying vec3 vP, vNw; uniform sampler2D detail, nRock, nBark, heightTex; uniform float glow; vec3 wN; float hs(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 4375.85); }' + SURF_PARS + FOG_FN).replace('#include <aomap_fragment>', SURF_END).replace('#include <normal_fragment_maps>', '#ifdef SURF_NORMAL\n normal = normalize((viewMatrix * vec4(wN, 0.)).xyz);\n#endif').replace('#include <color_fragment>', `
       vec3 col = vColor, W = normalize(vNw); float flatY = step(.75, abs(W.y)); vec2 tan2 = normalize(vec2(-W.z, W.x) + 1e-4); vec2 uv = mix(vec2(dot(vP.xz, tan2), vP.y), vP.xz, flatY); vec3 dt = texture2D(detail, uv * .17).rgb; float k = floor(vK + .5);
       if (k == 1.) { float r = floor(uv.y / .46); vec2 b = vec2(uv.x / .95 + mod(r, 2.) * .5, uv.y / .46); vec2 f = abs(fract(b) - .5); float e = max((f.x - .5) * .95 + .035, (f.y - .5) * .46 + .035); float mort = smoothstep(0., .02, e); col *= .82 + .3 * hs(floor(b)) ; col *= mix(1., .62, mort); col *= .84 + .3 * dt.r; float ms = smoothstep(.52, .72, texture2D(detail, vP.xz * .05 + vP.y * .03).r + W.y * .1); col = mix(col, vec3(.13,.24,.06) * (1. + dt.g), ms * .75); }
       else if (k == 2.) { col *= .9 + .18 * dt.r; col *= mix(.8, 1., smoothstep(0., .3, texture2D(detail, uv * .04).r)); }
@@ -42,6 +44,11 @@ export function archMaterial(atmo, detail) {
       else if (k == 4.) { float r = floor(uv.x / .24); col *= .8 + .28 * hs(vec2(r, 1.)); col *= mix(.6, 1., smoothstep(0., .08, abs(fract(uv.x / .24) - .5) * -1. + .5)); col *= .85 + .25 * texture2D(detail, vec2(uv.x * .6, uv.y * .05)).r; }
       else if (k == 5.) { col *= .75 + .5 * dt.g; }
       else if (k == 8.) { col *= .85 + .3 * dt.r; }
+      vec2 hu = (vec2(vP.x, -vP.z) + ${HALF.toFixed(1)}) / ${(SIZE + CELL).toFixed(1)}; float inW = step(abs(vP.x), ${HALF.toFixed(1)}) * step(abs(vP.z), ${HALF.toFixed(1)}); float gh = mix(0., texture2D(heightTex, hu).r, inW); sAO = mix(.58, 1., smoothstep(-.1, 1.5, vP.y - gh)) * mix(1., .72, step(W.y, -.5)); sAO = mix(sAO, 1., step(.75, W.y) * .6);
+      sRough = k == 1. ? .74 : k == 3. ? .56 : k == 4. ? .84 : k == 8. ? .3 : k == 0. ? .7 : .97; sRough = mix(sRough, .26, wet * smoothstep(.3, .9, W.y));
+      #ifdef SURF_NORMAL
+      wN = W; if (k == 1. || k == 2. || k == 4.) { vec4 nt = k == 4. ? texture2D(nBark, uv.xy * .55) : texture2D(nRock, uv * (k == 1. ? .42 : .2)); vec2 nn = (nt.rg * 2. - 1.) * (k == 1. ? .8 : k == 4. ? .5 : .22); vec3 tx = mix(vec3(tan2.x, 0., tan2.y), vec3(1., 0., 0.), flatY), ty = mix(vec3(0., 1., 0.), vec3(0., 0., 1.), flatY); wN = normalize(W + tx * nn.x + ty * nn.y); col *= mix(1., nt.a, k == 1. ? .6 : .3); if (k == 1.) { sRough = mix(sRough, nt.b, .5); } }
+      #endif
       diffuseColor.rgb *= col;`).replace('#include <emissivemap_fragment>', 'if (k == 6.) totalEmissiveRadiance += vColor * (.15 + glow * 1.6); if (k == 8.) { vec3 V = normalize(vViewPosition); totalEmissiveRadiance += vColor * pow(1. - max(dot(normalize(vNormal), V), 0.), 2.5) * .5; }'); }; return m;
 }
 export const PAL = { wall: ['#f3e6cc', '#f0d9b5', '#e9e2d3', '#f2cfae', '#dfe3da'], roof: ['#c9573a', '#d2693f', '#b94a3c', '#4d7f95'], beam: '#6d4a32', stone: '#b9ab96', dark: '#8a7f74', glow: '#ffc764', brass: '#c79a4a', bronze: '#5c4a36' };
@@ -59,8 +66,8 @@ function bench(b) { b.box(0, 0.42, 0, 1.9, 0.1, 0.5, '#96623c', 4); b.box(0, 0.7
 function stall(b, c) { for (const x of [-1, 1]) for (const z of [-1, 1]) b.cyl(x * 1.4, 0, z * 0.9, 0.07, 0.07, 2.5 + (z < 0 ? 0.35 : 0), PAL.beam, 4, 5); b.box(0, 0, 0.6, 2.9, 0.95, 0.7, '#a87346', 4); for (let i = 0; i < 6; i++) b.box(-1.5 + 0.3 + i * 0.6, 2.68, 0, 0.6, 0.08, 2.5, i % 2 ? '#f5ead4' : c, 7, [0.16, 0, 0]); const f = ['#e0633f', '#f2b441', '#7fae42', '#d84e5c']; for (let i = 0; i < 9; i++) b.ball(-1.1 + (i % 5) * 0.52, 1.08, 0.45 + (i > 4 ? 0.3 : 0), 0.14, f[i % 4]); }
 function boat(b, c) { const g = new THREE.SphereGeometry(1, 12, 8, 0, PI * 2, PI / 2, PI / 2); g.scale(1, 0.75, 2.6); b.geo(g, 0, 0.55, 0, c, 4); b.box(0, 0.42, 0, 1.6, 0.08, 4, '#c89a66', 4); b.cyl(0, 0.4, 0.4, 0.08, 0.05, 4.4, PAL.beam, 4, 6); b.tri([0.05, 1.2, 0.3], [0.05, 4.6, 0.36], [0.5, 1.2, -2.0], '#f7efdc', 7); }
 
-export function buildScenery(W, atmo, detail, scene) {
-  const mat = archMaterial(atmo, detail), R = rng(77), H = W.terrain.height, group = new THREE.Group(), out = { spin: [], bob: [], mat }; scene.add(group);
+export function buildScenery(W, atmo, T0, scene) {
+  const mat = archMaterial(atmo, T0), R = rng(77), H = W.terrain.height, group = new THREE.Group(), out = { spin: [], bob: [], mat }; scene.add(group);
   const add = (fn, cast = true) => { const b = new Build(); fn(b); if (b.i.length) { const m = b.mesh(mat, cast); group.add(m); return m; } };
   const solid = (x, z, y, h, hx, hz, yaw = 0, o) => W.solid(x, z, y, y + h, hx, hz, yaw, o);
 
