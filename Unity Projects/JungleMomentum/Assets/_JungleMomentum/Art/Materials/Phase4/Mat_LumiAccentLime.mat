@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Mat_LumiAccentLime
-  m_Shader: {fileID: 4800000, guid: be63220ab57bc8140a3f212ea52da7e1, type: 3}
+  m_Shader: {fileID: 4800000, guid: 42a7376f07fe42641ad4e8be610d0ea1, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []

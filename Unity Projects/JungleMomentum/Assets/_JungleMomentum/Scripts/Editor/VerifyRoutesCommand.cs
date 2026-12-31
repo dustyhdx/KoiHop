@@ -167,13 +167,13 @@ namespace JungleMomentum.Editor
 
             Vector3[] nav =
             {
-                new Vector3(13f, 74f, 13f),
-                new Vector3(44f, 54f, 74f),
-                new Vector3(60f, 34f, 148f),
+                new Vector3(24f, 66f, 24f),
+                new Vector3(50f, 52f, 76f),
+                new Vector3(62f, 34f, 148f),
                 new Vector3(60f, 34f, 180f),
-                new Vector3(48f, 18f, 254f),
-                new Vector3(54f, 14f, 306f),
-                new Vector3(84f, 14f, 336f),
+                new Vector3(46f, 18f, 254f),
+                new Vector3(52f, 14f, 306f),
+                new Vector3(82f, 14f, 336f),
                 new Vector3(140f, 14f, 356f),
                 new Vector3(196f, 13f, 340f),
                 new Vector3(224f, 12f, 310f),
@@ -213,7 +213,7 @@ namespace JungleMomentum.Editor
                     float dz = tgt.z - st.Position.z;
                     float desiredYaw = Mathf.Atan2(dx, dz);
                     float dyaw = Mathf.DeltaAngle(st.Yaw * Mathf.Rad2Deg, desiredYaw * Mathf.Rad2Deg) * Mathf.Deg2Rad;
-                    st.Yaw += Mathf.Clamp(dyaw, -10.0f * Dt, 10.0f * Dt);
+                    st.Yaw += Mathf.Clamp(dyaw, -8.5f * Dt, 8.5f * Dt);
 
                     float curH = KinetaPhysics.HorizontalSpeed(st.Velocity);
                     bool onDownhill = KinetaPhysics.SampleRampAt(st.Position.x, st.Position.z, a.Ramps, out RampSample rs) &&
@@ -228,14 +228,14 @@ namespace JungleMomentum.Editor
                         float pdz = poleTgt.z - st.Position.z;
                         st.Yaw = Mathf.Atan2(pdx, pdz);
                         float dy = poleTgt.y - st.Position.y;
-                        st.Pitch = dy > 3.5f ? 0.36f : (dy > 1.0f ? 0.20f : 0.10f);
+                        st.Pitch = dy > 3.5f ? 0.42f : (dy > 1.0f ? 0.26f : 0.14f);
                     }
                     else st.Pitch = 0f;
 
                     bool onFlatCoast = st.Grounded && !onDownhill && Mathf.Abs(dyaw) < 0.22f &&
-                                       navIdx >= 6 && navIdx <= 16 && st.SlideBoostCooldown <= 0f && curH >= 7.2f && curH < 13.8f;
-                    bool keepSlide = st.IsSliding && !onDownhill && navIdx >= 6 && navIdx <= 16 && curH >= 12.2f && Mathf.Abs(dyaw) < 0.25f;
-                    bool wantJump = (slamWin && (navIdx == 3 || navIdx == 6)) || st.IsWallRunning;
+                                       navIdx >= 5 && navIdx <= 16 && st.SlideBoostCooldown <= 0f && curH >= 7.2f && curH < 13.8f;
+                    bool keepSlide = st.IsSliding && !onDownhill && navIdx >= 5 && navIdx <= 16 && curH >= 12.2f && Mathf.Abs(dyaw) < 0.25f;
+                    bool wantJump = slamWin || st.IsWallRunning;
                     bool crouch = (onDownhill || onFlatCoast || keepSlide) && !wantJump && !wantPole && Mathf.Abs(dyaw) < 0.45f;
 
                     return new MovementInput
@@ -250,8 +250,7 @@ namespace JungleMomentum.Editor
                         InteractJustPressed = wantPole
                     };
                 },
-                check,
-                SolanaConventCliffsRouteData.SpawnYawDeg);
+                check);
         }
 
         private static void VerifySolanaRoute(Action<string, bool, string> check)
@@ -399,8 +398,7 @@ namespace JungleMomentum.Editor
             ArenaGeometry arena,
             RouteDefinition route,
             SimPilot pilot,
-            Action<string, bool, string> check,
-            float spawnYawDeg = 0f)
+            Action<string, bool, string> check)
         {
             CharacterPhysicsProfile prof = AssetDatabase.LoadAssetAtPath<CharacterPhysicsProfile>(profilePath);
             check($"{routeLabel} Profile", prof != null, prof != null ? $"T={prof.upperTorsoMass}, G={prof.glutealMass}" : "MISSING");
@@ -409,7 +407,7 @@ namespace JungleMomentum.Editor
             PhysicsModifiers mods = prof.ComputeModifiers();
             DualMassSettings dms = prof.ToDualMassSettings();
 
-            PlayerPhysicsState st = KinetaPhysics.CreateInitialPlayerState(spawnPos, spawnYawDeg * Mathf.Deg2Rad);
+            PlayerPhysicsState st = KinetaPhysics.CreateInitialPlayerState(spawnPos, 0f);
             var dm = new DualMassSystem();
             dm.Reset(Vector3.zero, true, in dms);
 

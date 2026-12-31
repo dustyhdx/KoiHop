@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Poi_Lumi_N00_000_00_FaceMouth_00_FACE
-  m_Shader: {fileID: 4800000, guid: 6b03700113b47664eaa970061070af95, type: 3}
+  m_Shader: {fileID: 4800000, guid: 866b713ed9e4deb41860ae6bad893e68, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []

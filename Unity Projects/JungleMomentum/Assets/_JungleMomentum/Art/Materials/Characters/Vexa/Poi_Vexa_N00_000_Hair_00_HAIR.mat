@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Poi_Vexa_N00_000_Hair_00_HAIR
-  m_Shader: {fileID: 4800000, guid: 825f8b88a21d8f5418f99b394b3b473f, type: 3}
+  m_Shader: {fileID: 4800000, guid: c382130e5d5612344b1037b339611143, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []

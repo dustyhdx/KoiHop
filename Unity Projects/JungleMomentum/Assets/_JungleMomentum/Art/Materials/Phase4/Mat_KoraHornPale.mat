@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Mat_KoraHornPale
-  m_Shader: {fileID: 4800000, guid: cd9e53ce4cbc4d44dae7b67838d15430, type: 3}
+  m_Shader: {fileID: 4800000, guid: a3003aabf6b3b52409731c5ab5893d03, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []

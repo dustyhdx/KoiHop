@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Poi_Kora_N00_010_01_Onepiece_00_CLOTH
-  m_Shader: {fileID: 4800000, guid: 68f2532fc6d39e043b7234051c58259a, type: 3}
+  m_Shader: {fileID: 4800000, guid: fc872360d5b9a0842a1f1f111c2b6b5c, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []

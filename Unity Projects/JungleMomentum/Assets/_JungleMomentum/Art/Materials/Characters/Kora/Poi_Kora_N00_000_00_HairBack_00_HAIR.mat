@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Poi_Kora_N00_000_00_HairBack_00_HAIR
-  m_Shader: {fileID: 4800000, guid: 44dcf3f288ae4794fa0ce2a742b9c149, type: 3}
+  m_Shader: {fileID: 4800000, guid: d39dc8781759d3f408d4995a2e0b13ea, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []

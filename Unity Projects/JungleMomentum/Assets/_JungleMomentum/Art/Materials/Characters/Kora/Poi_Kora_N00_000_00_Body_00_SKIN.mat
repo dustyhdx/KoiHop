@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Poi_Kora_N00_000_00_Body_00_SKIN
-  m_Shader: {fileID: 4800000, guid: d860661bdb09d544085b2e1193091128, type: 3}
+  m_Shader: {fileID: 4800000, guid: 5a6a95d97f5b72c4b98838474be85115, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []

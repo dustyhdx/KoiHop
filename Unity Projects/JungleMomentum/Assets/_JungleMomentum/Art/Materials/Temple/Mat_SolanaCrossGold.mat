@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Mat_SolanaCrossGold
-  m_Shader: {fileID: 4800000, guid: 1ace1ed174658054bacd39025d7ae5e4, type: 3}
+  m_Shader: {fileID: 4800000, guid: d6b95dce8f19cde41aecb6b88622ca80, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []

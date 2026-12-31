@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Poi_Lumi_N00_000_00_EyeWhite_00_EYE
-  m_Shader: {fileID: 4800000, guid: a7e6a1c2580b14f4f890326ed64b2514, type: 3}
+  m_Shader: {fileID: 4800000, guid: 6f4348308f7844c45ba1890d062d98cb, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []

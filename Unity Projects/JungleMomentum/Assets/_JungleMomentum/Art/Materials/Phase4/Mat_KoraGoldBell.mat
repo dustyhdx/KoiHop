@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Mat_KoraGoldBell
-  m_Shader: {fileID: 4800000, guid: 31b040a0b7f7b904c806a199748abe6c, type: 3}
+  m_Shader: {fileID: 4800000, guid: 34305186deadcdf46a92f3cc904e87e2, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []

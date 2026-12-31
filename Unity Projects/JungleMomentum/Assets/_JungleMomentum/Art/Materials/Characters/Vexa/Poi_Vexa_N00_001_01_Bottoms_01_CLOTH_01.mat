@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Poi_Vexa_N00_001_01_Bottoms_01_CLOTH_01
-  m_Shader: {fileID: 4800000, guid: b19e1671f2890254da3bd3cb953cff2e, type: 3}
+  m_Shader: {fileID: 4800000, guid: 74e46c84a3ccb73418ecfc5955e8e1d1, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []

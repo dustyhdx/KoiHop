@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Mat_VexaHeadbandGold
-  m_Shader: {fileID: 4800000, guid: ea666d2260f5bd04286b4ff6c142eb13, type: 3}
+  m_Shader: {fileID: 4800000, guid: ff716530bd06709409479b3e1b2a870c, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []

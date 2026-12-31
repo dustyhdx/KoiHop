@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Poi_Lumi_N00_007_01_Tops_01_CLOTH
-  m_Shader: {fileID: 4800000, guid: 680811e5dca2b2e4b8fa6e8975c687ea, type: 3}
+  m_Shader: {fileID: 4800000, guid: 5fd40f9be1f30e144a5be4f532757a58, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []

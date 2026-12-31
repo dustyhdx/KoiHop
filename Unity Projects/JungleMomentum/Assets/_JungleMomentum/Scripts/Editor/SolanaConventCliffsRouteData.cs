@@ -23,34 +23,28 @@ namespace JungleMomentum.Editor
         public float Width;
     }
 
-    public struct RouteCorridorSpan
-    {
-        public Vector3 Start;
-        public Vector3 End;
-        public float HalfWidth;
-        public bool IsBridgeOverWater;
-        public bool PaintTrailPath;
-    }
-
     /// <summary>
-    /// Single source of truth for the landscape-first Route_Solana_ConventCliffs.unity rebuild:
-    /// - Sculpted 1350m x 1350m coastal valley + Cider Lake (LakeY = 6.0m) + 360° alpine mountain ring.
-    /// - Every playable segment rests solidly on sculpted terrain, carved into cliffs, or supported by
-    ///   grounded multi-arch stone bridges anchored into both banks (ZERO floating skyways, ZERO Jump Pads).
-    /// - Target optimal 120 Hz Vholume pacing: ~54-65 s (strictly within 50-70 s band).
+    /// Single source of truth for Route_Solana_ConventCliffs.unity (brand-new non-linear 3D coastal karst
+    /// monastery & waterfall gorge route for Solana).
+    /// - 0 Jump Pads, 100% 120 Hz Y-rotated OBB / angled wall-run / banked curved chute physics.
+    /// - 3+ major turns: 90Â° cliffside bend, sweeping banked S-curve, 145Â°-180Â° hairpin switchback.
+    /// - 76 m vertical elevation delta (Y=82 m High Convent Overlook -> Y=6 m Enclosed Waterfall Grotto -> Y=44 m Finish Bluff).
+    /// - X-span (~406 m) / Z-span (~207 m) = 196.5% (>= 55% requirement), ~58-65 s optimal Vholume S-Rank pacing!
     /// </summary>
     public static class SolanaConventCliffsRouteData
     {
-        public const float LakeY = 6.0f;
-        public const float SpawnYawDeg = 42f;
+        public const float HScale = 0.80f;
+        public const float OceanY = -12f;
+        public const float SpawnYawDeg = 0f;
 
-        public static readonly Vector3 SpawnPos = new Vector3(6f, 74.0f, 6f);
-        public static readonly Vector3 LakeCenter = new Vector3(215f, LakeY, 185f);
-        public static readonly Vector3 BridgeWestPos = new Vector3(162f, 9.8f, 180f);
-        public static readonly Vector3 BridgeEastPos = new Vector3(246f, 10.5f, 166f);
-        public static readonly Vector3 WaterfallGorgePos = new Vector3(44f, 14.0f, 278f);
-        public static readonly Vector3 ConventBellTowerPos = new Vector3(362f, 22.5f, 198f);
-        public static readonly Vector3 ConventPeninsulaCenter = new Vector3(356f, 18.0f, 180f);
+        private static Vector3 P(float x, float y, float z) => new Vector3(x * HScale, y, z * HScale);
+
+        public static readonly Vector3 SpawnPos = P(0f, 82f, -4f);
+        public static readonly Vector3 CentralKarstLandmarkPos = P(140f, -12f, 92f);
+        public static readonly Vector3 GrottoStartPos = P(324f, 6f, 92f);
+        public static readonly Vector3 GrottoEndPos = P(340f, 6f, 40f);
+        public static readonly Vector3 GrottoLintelPos = P(336f, 6f, 52f);
+        public static readonly Vector3 A1LintelPos = P(0f, 68f, 96f);
 
         public static void Build(
             out ArenaGeometry arena,
@@ -60,39 +54,25 @@ namespace JungleMomentum.Editor
             out List<ConventWaypointInfo> waypoints,
             out List<ConventPropAnchor> propAnchors)
         {
-            BuildWithSpans(out arena, out route, out boxSpecs, out rampSpecs, out waypoints, out propAnchors, out _);
-        }
-
-        public static void BuildWithSpans(
-            out ArenaGeometry arena,
-            out RouteDefinition route,
-            out List<RouteBoxSpec> boxSpecs,
-            out List<RouteRampSpec> rampSpecs,
-            out List<ConventWaypointInfo> waypoints,
-            out List<ConventPropAnchor> propAnchors,
-            out List<RouteCorridorSpan> corridorSpans)
-        {
             var a = new ArenaGeometry
             {
-                BoundsHalfSize = 700f,
+                BoundsHalfSize = 1100f,
                 HasFloorPlane = false,
                 WallRunnableBounds = false,
                 HasBoundsRect = true,
-                BoundsRect = new BoundsRect { MinX = -220f, MaxX = 680f, MinZ = -200f, MaxZ = 700f }
+                BoundsRect = new BoundsRect { MinX = -240f, MaxX = 380f, MinZ = -120f, MaxZ = 280f }
             };
 
             var bs = new List<RouteBoxSpec>();
             var rs = new List<RouteRampSpec>();
             var wps = new List<ConventWaypointInfo>();
             var anchors = new List<ConventPropAnchor>();
-            var spans = new List<RouteCorridorSpan>();
 
             arena = a;
             boxSpecs = bs;
             rampSpecs = rs;
             waypoints = wps;
             propAnchors = anchors;
-            corridorSpans = spans;
 
             float HeadingBetween(Vector3 p0, Vector3 p1)
             {
@@ -100,19 +80,7 @@ namespace JungleMomentum.Editor
                 return (h + 360f) % 360f;
             }
 
-            void AddFlatSegment(
-                string id,
-                Vector3 p0,
-                Vector3 p1,
-                float width,
-                float thickness,
-                float extStart,
-                float extEnd,
-                RouteSurfaceStyle style,
-                string anchorKind = null,
-                bool isBridge = false,
-                bool addTerrainCorridor = true,
-                bool paintTrail = true)
+            void AddFlatSegment(string id, Vector3 p0, Vector3 p1, float width, float thickness, float extStart, float extEnd, RouteSurfaceStyle style, string anchorKind = null)
             {
                 float dx = p1.x - p0.x;
                 float dz = p1.z - p0.z;
@@ -144,15 +112,6 @@ namespace JungleMomentum.Editor
                 a.Boxes.Add(b);
                 bs.Add(new RouteBoxSpec { Box = b, Style = style });
 
-                if (addTerrainCorridor)
-                {
-                    Vector3 s0 = p0 - new Vector3(fwdX, 0f, fwdZ) * extStart;
-                    Vector3 s1 = p1 + new Vector3(fwdX, 0f, fwdZ) * extEnd;
-                    s0.y = topY;
-                    s1.y = topY;
-                    spans.Add(new RouteCorridorSpan { Start = s0, End = s1, HalfWidth = halfW, IsBridgeOverWater = isBridge, PaintTrailPath = paintTrail });
-                }
-
                 if (!string.IsNullOrEmpty(anchorKind))
                 {
                     anchors.Add(new ConventPropAnchor
@@ -166,18 +125,7 @@ namespace JungleMomentum.Editor
                 }
             }
 
-            void AddSlopeSegment(
-                string id,
-                Vector3 p0,
-                Vector3 p1,
-                float width,
-                float bankAngleDeg,
-                RouteSurfaceStyle style,
-                float overlap = 2.0f,
-                string anchorKind = null,
-                bool isBridge = false,
-                bool addTerrainCorridor = true,
-                bool paintTrail = true)
+            void AddSlopeSegment(string id, Vector3 p0, Vector3 p1, float width, float bankAngleDeg, RouteSurfaceStyle style, float overlap = 0f, string anchorKind = null)
             {
                 float dx = p1.x - p0.x;
                 float dz = p1.z - p0.z;
@@ -204,11 +152,6 @@ namespace JungleMomentum.Editor
                 };
                 a.Ramps.Add(r);
                 rs.Add(new RouteRampSpec { Ramp = r, Style = style });
-
-                if (addTerrainCorridor)
-                {
-                    spans.Add(new RouteCorridorSpan { Start = p0, End = p1, HalfWidth = halfW, IsBridgeOverWater = isBridge, PaintTrailPath = paintTrail });
-                }
 
                 if (!string.IsNullOrEmpty(anchorKind))
                 {
@@ -251,7 +194,25 @@ namespace JungleMomentum.Editor
                 bs.Add(new RouteBoxSpec { Box = b, Style = style });
             }
 
-            void AddPole(string id, Vector3 basePos, float height = 14.5f, float radius = 0.42f)
+            void AddLintelAt(string id, Vector3 centerFloor, float yawDeg, float width, float clearanceY, float beamHeight, float depth)
+            {
+                var b = new ArenaBox
+                {
+                    Id = id,
+                    MinX = centerFloor.x - width * 0.5f,
+                    MaxX = centerFloor.x + width * 0.5f,
+                    MinY = centerFloor.y + clearanceY,
+                    MaxY = centerFloor.y + clearanceY + beamHeight,
+                    MinZ = centerFloor.z - depth * 0.5f,
+                    MaxZ = centerFloor.z + depth * 0.5f,
+                    WallRunnable = false,
+                    YawDeg = yawDeg
+                };
+                a.Boxes.Add(b);
+                bs.Add(new RouteBoxSpec { Box = b, Style = RouteSurfaceStyle.TempleLintel });
+            }
+
+            void AddPole(string id, Vector3 basePos, float height = 16f, float radius = 0.42f)
             {
                 a.Poles.Add(new SpeedPole { Id = id, X = basePos.x, Y = basePos.y, Z = basePos.z, Height = height, Radius = radius });
             }
@@ -262,140 +223,185 @@ namespace JungleMomentum.Editor
             }
 
             // =========================================================================
-            // ACT 1: HIGH GRASSY CLIFF OVERLOOK (Y = 74m -> 54m)
+            // ACT 1: HIGH CONVENT OVERLOOK & 90Â° CLIFFSIDE BEND (Y = 82 -> 64 m)
             // =========================================================================
-            Vector3 pOverlookStart = new Vector3(-6f, 74.0f, -6f);
-            Vector3 pOverlookCrest = new Vector3(13f, 74.0f, 13f);
-            Vector3 pMeadowFoot = new Vector3(44f, 54.0f, 74f);
+            Vector3 pStart = P(0f, 82f, -14f);
+            Vector3 pStartEdge = P(0f, 82f, 28f);
+            Vector3 pChute1End = P(0f, 68f, 78f);
+            Vector3 pLintelEnd = P(0f, 68f, 114f);
+            Vector3 pBend1End = P(24f, 66f, 150f);
+            Vector3 pBend2End = P(64f, 64f, 166f);
+            Vector3 pCp1End = P(106f, 64f, 166f);
 
-            AddWaypoint("Start · Grassy Cliff Overlook", "Act 1 · High Grassy Cliff Overlook", SpawnPos, SpawnYawDeg);
-            // Keep Overlook Meadow lush green grass with cliff edge right ahead of Spawn so Cider Lake, Stone Bridge & Convent shine below!
-            AddFlatSegment("A1_OverlookMeadow", pOverlookStart, pOverlookCrest, 26f, 4.0f, 4.0f, 1.5f, RouteSurfaceStyle.StoneDeck, "OverlookMeadow", paintTrail: false);
-            AddSlopeSegment("A1_MeadowDropChute", pOverlookCrest, pMeadowFoot, 28f, +1.5f, RouteSurfaceStyle.GoldChute, 4.5f, "HillsideTrail", paintTrail: true);
+            AddWaypoint("Start Overlook", "Act 1 Â· High Convent Overlook", SpawnPos, 0f);
+            AddFlatSegment("A1_StartCourtyard", pStart, pStartEdge, 19f, 4.0f, 1.0f, 0.0f, RouteSurfaceStyle.StoneDeck, "ConventCourtyard");
+            AddSlopeSegment("A1_OverlookChute", pStartEdge, pChute1End, 17.5f, 0f, RouteSurfaceStyle.GoldChute, 0f, "Aqueduct");
+            AddFlatSegment("A1_LintelTerrace", pChute1End, pLintelEnd, 19.5f, 3.5f, 1.0f, 1.5f, RouteSurfaceStyle.StoneDeck, "CliffTerrace");
+            // Keep stone archway completely open at standing/jumping height (no low invisible lintel box).
 
-            // =========================================================================
-            // ACT 2: HILLSIDE COBBLESTONE CHUTE & RIVER WATERFALL GORGE (Y = 54m -> 14m)
-            // =========================================================================
-            Vector3 pChute1End = new Vector3(60f, 34.0f, 148f);
-            Vector3 pCp1End = new Vector3(60f, 34.0f, 180f);
-            Vector3 pGorgeDropEnd = new Vector3(48f, 18.0f, 254f);
-            Vector3 pGorgeBasinEnd = new Vector3(54f, 14.0f, 306f);
-            Vector3 pCp2Exit = new Vector3(84f, 14.0f, 336f);
+            // 90Â° Cliffside Bend (0Â° -> 34Â° -> 68Â° -> 90Â°) with outer wall-run cliff faces!
+            AddSlopeSegment("A1_BendArc1", pLintelEnd, new Vector3(pBend1End.x, 66.8f, pBend1End.z), 21f, -5.0f, RouteSurfaceStyle.GoldChute, 0.5f, "CliffBend");
+            AddWallAlongSegment("A1_BendWall1", pLintelEnd, pBend1End, -11.5f, 64f, 78f, 2.2f, true, RouteSurfaceStyle.MossWallRun);
 
-            // Positive bank (+3.0°) banks INTO the left-curving hillside so 34 m/s downhill slides hug the trail cleanly!
-            AddSlopeSegment("A2_HillsideChute", pMeadowFoot, pChute1End, 30f, +3.0f, RouteSurfaceStyle.GoldChute, 5.5f, "HillsideTrail");
-            AddWallAlongSegment("A2_HillsideCliffL", pMeadowFoot, pChute1End, -15.8f, 33f, 60f, 2.4f, true, RouteSurfaceStyle.MossWallRun);
+            AddSlopeSegment("A1_BendArc2", new Vector3(pBend1End.x, 66.0f, pBend1End.z), new Vector3(pBend2End.x, 65.0f, pBend2End.z), 21f, -5.0f, RouteSurfaceStyle.GoldChute, 0.5f, "CliffBend");
+            AddWallAlongSegment("A1_BendWall2", pBend1End, pBend2End, -11.5f, 62f, 76f, 2.2f, true, RouteSurfaceStyle.MossWallRun);
+            AddPole("A1_BendPole", P(44f, 65f, 158f), 15f);
 
-            AddFlatSegment("A2_CP1GroveTerrace", pChute1End, pCp1End, 28f, 4.0f, 5.5f, 5.0f, RouteSurfaceStyle.StoneDeck, "HillsideOverlook");
-            AddWaypoint("CP 1 · Hillside Grove Overlook", "Act 2 · Hillside Cobblestone Chute", new Vector3(60f, 34.0f, 162f), HeadingBetween(pChute1End, pCp1End));
-
-            AddSlopeSegment("A2_WaterfallGorgePlunge", pCp1End, pGorgeDropEnd, 28f, +2.5f, RouteSurfaceStyle.GoldChute, 5.0f, "WaterfallGorge");
-            AddWallAlongSegment("A2_GorgeCliffL", pCp1End, pGorgeDropEnd, -14.8f, 16f, 42f, 2.6f, true, RouteSurfaceStyle.MossWallRun);
-
-            AddSlopeSegment("A2_GorgeRiverFloor", pGorgeDropEnd, pGorgeBasinEnd, 28f, 0f, RouteSurfaceStyle.StoneDeck, 5.0f, "WaterfallGorge");
-            AddWallAlongSegment("A2_GorgeFloorWallL", pGorgeDropEnd, pGorgeBasinEnd, -14.8f, 12f, 32f, 2.6f, true, RouteSurfaceStyle.MossWallRun);
-            AddPole("A2_GorgePole", new Vector3(52f, 15.0f, 286f), 14.5f);
-
-            AddFlatSegment("A2_CP2RiverBank", pGorgeBasinEnd, pCp2Exit, 28f, 4.0f, 6.0f, 5.5f, RouteSurfaceStyle.StoneDeck, "RiverBank");
-            AddWaypoint("CP 2 · Waterfall Gorge Bank", "Act 2 -> Act 3 · Lakeside Switchback", new Vector3(68f, 14.0f, 320f), HeadingBetween(pGorgeBasinEnd, pCp2Exit));
+            AddFlatSegment("A1_CP1Terrace", pBend2End, pCp1End, 20f, 3.5f, 2.5f, 0.0f, RouteSurfaceStyle.StoneDeck, "CliffTerrace");
+            AddPole("A1_CP1Pole", P(80f, 64f, 166f), 15f);
+            AddWaypoint("CP 1 Â· Cliffside Bend", "Act 1 -> Act 2", P(88f, 64f, 166f), 90f);
 
             // =========================================================================
-            // ACT 3: LAKESIDE CLIFFSIDE SWITCHBACK & DUAL LINE (~155° bend, Y = 10..21m)
+            // ACT 2: BANKED S-CURVE AQUEDUCT PLUNGE & ENCLOSED WATERFALL GROTTO (Y = 64 -> 6 m)
             // =========================================================================
-            Vector3 pBayCurve1End = new Vector3(140f, 14.0f, 356f);
-            Vector3 pBayCurve2End = new Vector3(196f, 13.0f, 340f);
-            Vector3 pSplitEnd = new Vector3(224f, 12.0f, 310f);
+            Vector3 pSCurveLeftEnd = P(154f, 48f, 204f);
+            Vector3 pSCurveCrestEnd = P(188f, 48f, 205f);
+            Vector3 pBasinStart = P(195f, 40f, 201f);
+            Vector3 pBasinEnd = P(234f, 40f, 182f);
+            Vector3 pVaultEnd = P(254f, 43.2f, 172f);
+            Vector3 pDiveRightEnd = P(304f, 18f, 126f);
+            Vector3 pGrottoEntry = GrottoStartPos;
+            Vector3 pGrottoMidEnd = GrottoEndPos;
+            Vector3 pGrottoExit = P(344f, 10f, 8f);
 
-            AddFlatSegment("A3_NorthBayCurve1", pCp2Exit, pBayCurve1End, 23f, 4.0f, 4.5f, 4.5f, RouteSurfaceStyle.StoneDeck, "LakesideCliff");
-            AddWallAlongSegment("A3_NorthBayWall1", pCp2Exit, pBayCurve1End, -12.6f, 12f, 28f, 2.4f, true, RouteSurfaceStyle.MossWallRun);
-            AddPole("A3_NorthBayPole1", new Vector3(114f, 14.0f, 347f), 14.5f);
-            AddWaypoint("North Bay Cliff Bend", "Act 3 · Lakeside Switchback", pBayCurve1End, HeadingBetween(pCp2Exit, pBayCurve1End));
+            AddSlopeSegment("A2_SCurveLeft", pCp1End, new Vector3(pSCurveLeftEnd.x, 48.6f, pSCurveLeftEnd.z), 21f, +3.5f, RouteSurfaceStyle.GoldChute, 0f, "Aqueduct");
+            AddWallAlongSegment("A2_SCurveWallR", pCp1End, pSCurveLeftEnd, 11.4f, 46f, 68f, 2.2f, true, RouteSurfaceStyle.MossWallRun);
+            AddWallAlongSegment("A2_SCurveCurbL", pCp1End, pSCurveLeftEnd, -11.2f, 46f, 66f, 1.8f, false, RouteSurfaceStyle.AccentPillar);
+            AddWaypoint("S-Curve Left Apex", "Act 2 Â· Banked S-Curve Aqueduct", pSCurveLeftEnd, HeadingBetween(pCp1End, pSCurveLeftEnd));
 
-            AddSlopeSegment("A3_NorthBayCurve2", pBayCurve1End, pBayCurve2End, 23f, 0f, RouteSurfaceStyle.StoneDeck, 4.5f, "LakesideCliff");
-            AddWallAlongSegment("A3_NorthBayWall2", pBayCurve1End, pBayCurve2End, -12.6f, 11f, 27f, 2.4f, true, RouteSurfaceStyle.MossWallRun);
-            AddPole("A3_NorthBayPole2", new Vector3(172f, 13.4f, 347f), 14.5f);
+            AddFlatSegment("A2_SCurveCrest", pSCurveLeftEnd, pSCurveCrestEnd, 22f, 3.5f, 4.5f, 1.5f, RouteSurfaceStyle.StoneDeck, "Aqueduct");
+            AddWallAlongSegment("A2_SCurveCrestWallL", pSCurveLeftEnd - new Vector3(5f, 0f, 3f), pSCurveCrestEnd + new Vector3(5f, 0f, 0f), -12.0f, 47f, 62f, 2.2f, true, RouteSurfaceStyle.MossWallRun);
+            AddPole("A2_CrestPole", P(172f, 48f, 205f), 15f);
 
-            AddSlopeSegment("A3_CP3SplitDeck", pBayCurve2End, pSplitEnd, 24f, 0f, RouteSurfaceStyle.StoneDeck, 4.5f, "LakesideSplit");
-            AddWallAlongSegment("A3_SplitOuterWall", pBayCurve2End, pSplitEnd, -13.0f, 10f, 26f, 2.4f, true, RouteSurfaceStyle.MossWallRun);
-            AddWaypoint("CP 3 · Lakeside Dual-Line Split", "Act 3 · Lakeside Dual-Line", new Vector3(210f, 12.5f, 325f), HeadingBetween(pBayCurve2End, pSplitEnd));
+            AddFlatSegment("A2_SlamBasin", pBasinStart, pBasinEnd, 24f, 3.5f, 4.0f, 1.0f, RouteSurfaceStyle.StoneDeck, "SlamBasin");
+            AddWallAlongSegment("A2_SlamBasinWallL", pBasinStart, pBasinEnd, -13.0f, 39f, 55f, 2.2f, true, RouteSurfaceStyle.MossWallRun);
+            {
+                Vector3 recP0 = Vector3.Lerp(pBasinStart, pBasinEnd, 0.68f);
+                float yawB = HeadingBetween(pBasinStart, pBasinEnd);
+                float rB = yawB * Mathf.Deg2Rad;
+                Vector3 leftOff = new Vector3(-Mathf.Cos(rB), 0f, Mathf.Sin(rB)) * 7.0f;
+                AddSlopeSegment("A2_SlamRecoveryRamp",
+                    new Vector3(recP0.x + leftOff.x, 40f, recP0.z + leftOff.z),
+                    new Vector3(pBasinEnd.x + leftOff.x, 43.2f, pBasinEnd.z + leftOff.z),
+                    6.0f, 0f, RouteSurfaceStyle.GoldChute, 0.5f);
+            }
+            AddFlatSegment("A2_VaultTerrace", new Vector3(pBasinEnd.x, 43.2f, pBasinEnd.z), pVaultEnd, 20.5f, 3.5f, 1.0f, 0.0f, RouteSurfaceStyle.StoneDeck, "Aqueduct");
 
-            // --- LOWER SHORELINE / INERTIA-WHIP BOULDER LINE (Y = 9.8..12.0m) ---
-            Vector3 pLowShore1End = new Vector3(208f, 10.8f, 258f);
-            Vector3 pLowShore2End = new Vector3(164f, 10.0f, 222f);
-            Vector3 pBridgeHeadStart = new Vector3(148f, 9.8f, 188f);
+            AddSlopeSegment("A2_SCurveDiveSE", pVaultEnd, new Vector3(pDiveRightEnd.x, 18.8f, pDiveRightEnd.z), 20.5f, -4.0f, RouteSurfaceStyle.GoldChute, 0f, "Aqueduct");
+            AddWallAlongSegment("A2_DiveWallL", pVaultEnd, pDiveRightEnd, -11.2f, 17f, 45f, 2.2f, true, RouteSurfaceStyle.MossWallRun);
+            AddWallAlongSegment("A2_DiveCurbR", pVaultEnd, pDiveRightEnd, 11.2f, 17f, 44f, 1.8f, false, RouteSurfaceStyle.AccentPillar);
+            AddWaypoint("S-Curve Right Plunge", "Act 2 Â· Aqueduct Plunge", pDiveRightEnd, HeadingBetween(pVaultEnd, pDiveRightEnd));
 
-            AddSlopeSegment("A3_LowShore1", pSplitEnd, pLowShore1End, 22f, 0f, RouteSurfaceStyle.StoneDeck, 4.5f, "LakeShore");
-            AddPole("A3_LowShorePole1", new Vector3(216f, 11.4f, 284f), 14.5f);
+            AddSlopeSegment("A2_GrottoPlunge", pDiveRightEnd, new Vector3(pGrottoEntry.x, 6.6f, pGrottoEntry.z), 20.5f, -3.0f, RouteSurfaceStyle.GoldChute, 0f, "GrottoEntry");
+            AddWallAlongSegment("A2_GrottoPlungeWallL", pDiveRightEnd, pGrottoEntry, -11.2f, 5f, 24f, 2.2f, true, RouteSurfaceStyle.MossWallRun);
+            AddWallAlongSegment("A2_GrottoPlungeCurbR", pDiveRightEnd, pGrottoEntry, 11.2f, 5f, 22f, 1.8f, false, RouteSurfaceStyle.AccentPillar);
+            AddWaypoint("CP 2 Â· Waterfall Grotto Entry", "Act 2 Â· Enclosed Waterfall Grotto", P(322f, 6f, 96f), HeadingBetween(pDiveRightEnd, pGrottoEntry));
 
-            AddSlopeSegment("A3_LowShore2", pLowShore1End, pLowShore2End, 22f, 0f, RouteSurfaceStyle.StoneDeck, 4.5f, "LakeShore");
-            AddPole("A3_LowShorePole2", new Vector3(186f, 10.4f, 240f), 14.5f);
-            AddWaypoint("Lakeside Cove Bend", "Act 3 · Shoreline Switchback", pLowShore2End, HeadingBetween(pLowShore1End, pLowShore2End));
+            AddFlatSegment("A2_GrottoFloor", pGrottoEntry, pGrottoMidEnd, 22f, 4.0f, 2.5f, 2.0f, RouteSurfaceStyle.StoneDeck, "GrottoCavern");
+            AddWallAlongSegment("A2_GrottoWallL", pGrottoEntry, pGrottoMidEnd, -10.8f, 5.5f, 22f, 2.2f, true, RouteSurfaceStyle.MossWallRun);
+            AddWallAlongSegment("A2_GrottoWallR", pGrottoEntry, pGrottoMidEnd, 10.8f, 5.5f, 22f, 2.2f, true, RouteSurfaceStyle.MossWallRun);
+            AddPole("A2_GrottoPole", P(332f, 6f, 66f), 15f);
+            // Keep Waterfall Grotto ceiling overhang completely clear at standing/jumping height.
+            AddWaypoint("Waterfall Grotto Floor (Min Y)", "Act 2 Â· Enclosed Waterfall Grotto", P(332f, 6f, 66f), HeadingBetween(pGrottoEntry, pGrottoMidEnd));
 
-            AddSlopeSegment("A3_LowShore3", pLowShore2End, pBridgeHeadStart, 22f, 0f, RouteSurfaceStyle.StoneDeck, 4.5f, "LakeShore");
-            AddPole("A3_LowShorePole3", new Vector3(156f, 9.9f, 205f), 14.5f);
-
-            // --- UPPER LAKESIDE CLIFF WALL-RUN RIDGE (Carved cleanly into the north-east cliffside & rejoining BEFORE bridge!) ---
-            Vector3 pUpStart = new Vector3(242f, 19.5f, 294f);
-            Vector3 pUpMid = new Vector3(230f, 19.5f, 252f);
-            Vector3 pUpEnd = new Vector3(198f, 17.5f, 232f);
-
-            AddPole("A3_UpperEntryPole", new Vector3(232f, 12.2f, 306f), 15.5f);
-            AddFlatSegment("A3_UpperCliffRidge1", pUpStart, pUpMid, 11.5f, 4.0f, 3.0f, 3.0f, RouteSurfaceStyle.GoldChute, "UpperCliffRidge", addTerrainCorridor: true);
-            AddWallAlongSegment("A3_UpperCliffWall1", pUpStart, pUpMid, -6.8f, 18f, 31f, 2.4f, true, RouteSurfaceStyle.MossWallRun);
-            AddPole("A3_UpperMidPole", new Vector3(228f, 19.5f, 252f), 14.5f);
-
-            AddSlopeSegment("A3_UpperCliffRidge2", pUpMid, pUpEnd, 11.5f, 0f, RouteSurfaceStyle.GoldChute, 3.0f, "UpperCliffRidge", addTerrainCorridor: true);
-            AddWallAlongSegment("A3_UpperCliffWall2", pUpMid, pUpEnd, -6.8f, 16f, 30f, 2.4f, true, RouteSurfaceStyle.MossWallRun);
-            AddSlopeSegment("A3_UpperRejoinDrop", pUpEnd, pLowShore2End, 13.0f, 0f, RouteSurfaceStyle.GoldChute, 3.0f, "HillsideTrail", addTerrainCorridor: true);
+            AddSlopeSegment("A2_GrottoExitRamp", pGrottoMidEnd, pGrottoExit, 20f, 0f, RouteSurfaceStyle.StoneDeck, 1.0f, "GrottoExit");
+            AddPole("A2_GrottoExitPole", P(342f, 8f, 26f), 15f);
+            AddWaypoint("CP 3 Â· Grotto Exit", "Act 2 -> Act 3", P(343f, 10f, 12f), HeadingBetween(pGrottoMidEnd, pGrottoExit));
 
             // =========================================================================
-            // ACT 4: GROUNDED LOW ARCHED STONE BRIDGE & CONVENT TERRACES (Y = 9.8m -> 28.0m)
+            // ACT 3: 180Â° DUAL-LINE CANYON SWITCHBACK (Y = 10 -> 16 m)
             // =========================================================================
-            Vector3 pBridgeW = BridgeWestPos; // (162, 9.8, 180)
-            Vector3 pBridgeE = BridgeEastPos; // (246, 10.5, 166)
-            Vector3 pGatePlazaEnd = new Vector3(278f, 11.5f, 162f);
-            Vector3 pClimb1End = new Vector3(308f, 16.5f, 166f);
-            Vector3 pMid1End = new Vector3(332f, 16.5f, 170f);
-            Vector3 pClimb2End = new Vector3(362f, 22.5f, 176f);
-            Vector3 pMid2End = new Vector3(384f, 22.5f, 180f);
-            Vector3 pClimb3End = new Vector3(414f, 28.0f, 184f);
-            Vector3 pFinishEnd = new Vector3(468f, 28.0f, 190f);
+            Vector3 pHairpinApproach = P(334f, 14f, -26f);
+            Vector3 pHairpinApex = P(294f, 16f, -48f);
+            Vector3 pSplitStart = P(246f, 16f, -46f);
 
-            AddFlatSegment("A4_CP4Bridgehead", pBridgeHeadStart, pBridgeW, 24f, 4.0f, 5.0f, 5.0f, RouteSurfaceStyle.StoneDeck, "Bridgehead");
-            AddWaypoint("CP 4 · West Stone Bridgehead", "Act 4 · Low Arched Stone Bridge", new Vector3(156f, 9.8f, 184f), HeadingBetween(pBridgeW, pBridgeE));
+            AddSlopeSegment("A3_HairpinApproach", pGrottoExit, pHairpinApproach, 20f, 0f, RouteSurfaceStyle.StoneDeck, 1.5f, "CliffTerrace");
+            AddWallAlongSegment("A3_HairpinApproachWallL", pGrottoExit, pHairpinApproach, -11.2f, 9f, 25f, 2.2f, true, RouteSurfaceStyle.MossWallRun);
+            AddPole("A3_HairpinPole1", P(339f, 12f, -9f), 15f);
 
-            // Grounded multi-arch low stone bridge spanning Cider Lake narrows!
-            AddSlopeSegment("A4_ArchedStoneBridge", pBridgeW, pBridgeE, 13.6f, 0f, RouteSurfaceStyle.StoneDeck, 3.5f, "StoneBridge", isBridge: true);
-            AddPole("A4_BridgePole", new Vector3(204f, 10.2f, 173f), 14.0f);
-            AddWaypoint("Stone Bridge Midspan", "Act 4 · Low Arched Stone Bridge", new Vector3(204f, 10.2f, 173f), HeadingBetween(pBridgeW, pBridgeE));
+            AddSlopeSegment("A3_HairpinCurve", pHairpinApproach, pHairpinApex, 22f, 0f, RouteSurfaceStyle.StoneDeck, 2.0f, "HairpinApex");
+            AddWallAlongSegment("A3_HairpinOuterWall", pHairpinApproach, pHairpinApex, -12.2f, 13f, 28f, 2.2f, true, RouteSurfaceStyle.MossWallRun);
+            AddPole("A3_HairpinPole2", P(314f, 15.5f, -37f), 15f);
+            AddWaypoint("180Â° Hairpin Apex", "Act 3 Â· Canyon Switchback", pHairpinApex, HeadingBetween(pHairpinApproach, pHairpinApex));
 
-            // Grounded Convent Peninsula Gatehouse & Terraced Ascent
-            AddSlopeSegment("A4_CP5GatePlaza", pBridgeE, pGatePlazaEnd, 22f, 0f, RouteSurfaceStyle.StoneDeck, 4.5f, "ConventGate");
-            AddWaypoint("CP 5 · Convent Gatehouse", "Act 4 · Convent Terraces", new Vector3(262f, 11.0f, 164f), HeadingBetween(pBridgeE, pGatePlazaEnd));
+            AddFlatSegment("A3_CP4SplitDeck", pHairpinApex, pSplitStart, 22f, 3.5f, 3.5f, 1.0f, RouteSurfaceStyle.StoneDeck, "CliffTerrace");
+            AddWallAlongSegment("A3_HairpinExitWallL", pHairpinApex, pSplitStart, -12.0f, 15f, 28f, 2.2f, true, RouteSurfaceStyle.MossWallRun);
+            AddPole("A3_HairpinApexPole", P(294f, 16f, -48f), 15f);
+            AddPole("A3_HairpinExitPole", P(270f, 16f, -47f), 15f);
+            AddWaypoint("CP 4 Â· Dual-Line Canyon Split", "Act 3 Â· Dual-Line Switchback", P(256f, 16f, -46f), HeadingBetween(pHairpinApex, pSplitStart));
 
-            AddSlopeSegment("A4_TerraceClimb1", pGatePlazaEnd, pClimb1End, 19.5f, 0f, RouteSurfaceStyle.StoneDeck, 3.5f, "ConventTerrace");
-            AddWallAlongSegment("A4_TerraceWall1L", pGatePlazaEnd, pClimb1End, -10.8f, 11f, 24f, 2.2f, true, RouteSurfaceStyle.MossWallRun);
-            AddWallAlongSegment("A4_TerraceWall1R", pGatePlazaEnd, pClimb1End, 10.8f, 11f, 24f, 2.2f, true, RouteSurfaceStyle.MossWallRun);
-            AddPole("A4_ClimbPole1", new Vector3(294f, 14.0f, 164f), 15.0f);
+            // --- LOWER SAFER GORGE LINE (Y = 14..16 m) ---
+            Vector3 pLow1 = P(194f, 14f, -31f);
+            Vector3 pLow2 = P(144f, 14f, -9f);
+            Vector3 pLow3 = P(92f, 15f, 23f);
+            Vector3 pConvStart = P(56f, 16f, 48f);
+            Vector3 pConvEnd = P(24f, 16f, 70f);
 
-            AddFlatSegment("A4_TerraceMid1", pClimb1End, pMid1End, 22f, 4.0f, 4.0f, 4.0f, RouteSurfaceStyle.StoneDeck, "ConventCourtyard");
+            AddSlopeSegment("A3_LowBridge1", pSplitStart, pLow1, 18f, 0f, RouteSurfaceStyle.StoneDeck, 0f, "RockBridge");
+            AddPole("A3_LowPole1", P(220f, 15f, -38f), 15f);
+            AddFlatSegment("A3_LowIsland", pLow1, pLow2, 20.5f, 3.5f, 2.5f, 2.5f, RouteSurfaceStyle.StoneDeck, "GorgeIsland");
+            AddPole("A3_LowPole2", P(169f, 14f, -20f), 15f);
+            AddSlopeSegment("A3_LowBridge2", pLow2, pLow3, 18f, 0f, RouteSurfaceStyle.StoneDeck, 1.0f, "HangingBridge");
+            AddPole("A3_LowPole3", P(118f, 15f, 7f), 15f);
+            AddSlopeSegment("A3_LowRejoin", pLow3, pConvStart, 19f, 0f, RouteSurfaceStyle.StoneDeck, 1.0f, "RockBridge");
+            AddPole("A3_LowRejoinPole", P(74f, 15.5f, 36f), 15f);
 
-            AddSlopeSegment("A4_TerraceClimb2", pMid1End, pClimb2End, 19.5f, 0f, RouteSurfaceStyle.StoneDeck, 3.5f, "ConventTerrace");
-            AddWallAlongSegment("A4_TerraceWall2L", pMid1End, pClimb2End, -10.8f, 16f, 30f, 2.2f, true, RouteSurfaceStyle.MossWallRun);
-            AddWallAlongSegment("A4_TerraceWall2R", pMid1End, pClimb2End, 10.8f, 16f, 30f, 2.2f, true, RouteSurfaceStyle.MossWallRun);
-            AddPole("A4_ClimbPole2", new Vector3(348f, 19.5f, 173f), 15.0f);
+            // --- UPPER FASTER CLIFFSIDE WALL-RUN / INERTIA-WHIP RIDGE (Y = 23..26 m) ---
+            Vector3 pUpStart = P(226f, 24f, -29f);
+            Vector3 pUpMid = P(166f, 24f, -4f);
+            Vector3 pUpEnd = P(96f, 23f, 34f);
+            Vector3 pUpDropEnd = P(58f, 16f, 54f);
 
-            AddFlatSegment("A4_TerraceMid2", pClimb2End, pMid2End, 22f, 4.0f, 4.0f, 4.0f, RouteSurfaceStyle.StoneDeck, "ConventBelfryPlaza");
-            AddWaypoint("Convent Belfry Terrace", "Act 4 · Convent Terraces", new Vector3(373f, 22.5f, 178f), HeadingBetween(pClimb2End, pMid2End));
+            AddPole("A3_UpperEntryPole", P(240f, 17.5f, -38f), 16f);
+            AddFlatSegment("A3_UpperRidge1", pUpStart, pUpMid, 10.5f, 2.8f, 2.5f, 1.5f, RouteSurfaceStyle.GoldChute, "UpperRidge");
+            AddWallAlongSegment("A3_UpperWallRun1", pUpStart, pUpMid, 6.2f, 22f, 36f, 2.0f, true, RouteSurfaceStyle.MossWallRun);
+            AddPole("A3_UpperMidPole", P(164f, 24f, -3f), 15f);
 
-            AddSlopeSegment("A4_TerraceClimb3", pMid2End, pClimb3End, 19.5f, 0f, RouteSurfaceStyle.StoneDeck, 3.5f, "ConventTerrace");
-            AddWallAlongSegment("A4_TerraceWall3L", pMid2End, pClimb3End, -10.8f, 22f, 35f, 2.2f, true, RouteSurfaceStyle.MossWallRun);
-            AddPole("A4_ClimbPole3", new Vector3(400f, 25.5f, 182f), 15.0f);
+            AddSlopeSegment("A3_UpperRidge2", pUpMid, pUpEnd, 10.5f, 0f, RouteSurfaceStyle.GoldChute, 0.5f, "UpperRidge");
+            AddWallAlongSegment("A3_UpperWallRun2", pUpMid, pUpEnd, 6.2f, 21f, 35f, 2.0f, true, RouteSurfaceStyle.MossWallRun);
+            AddSlopeSegment("A3_UpperDropChute", pUpEnd, pUpDropEnd, 12f, 0f, RouteSurfaceStyle.GoldChute, 0f, "Aqueduct");
+            AddWaypoint("Upper Cliff Wall-Run Ridge", "Act 3 Â· Upper Line (Y=24m)", pUpMid, HeadingBetween(pUpStart, pUpMid));
 
-            float finishYaw = HeadingBetween(pClimb3End, pFinishEnd);
-            AddFlatSegment("A4_FinishSanctuary", pClimb3End, pFinishEnd, 28f, 6.0f, 4.5f, 3.0f, RouteSurfaceStyle.StoneDeck, "FinishSanctuary");
-            Vector3 finishCenter = Vector3.Lerp(pClimb3End, pFinishEnd, 0.48f);
-            AddWaypoint("Finish · Convent Seawall Sanctuary", "Act 4 · Finish Sanctuary", finishCenter, finishYaw);
+            AddFlatSegment("A3_CP5Convergence", pConvStart, pConvEnd, 21f, 3.5f, 2.5f, 0.0f, RouteSurfaceStyle.StoneDeck, "CliffTerrace");
+            AddPole("A3_CP5Pole", P(44f, 16f, 56f), 15f);
+            AddWaypoint("CP 5 Â· Canyon Convergence", "Act 3 -> Act 4", P(36f, 16f, 62f), HeadingBetween(pConvStart, pConvEnd));
+
+            // =========================================================================
+            // ACT 4: COASTAL BLUFF ASCENT & SUNLIT FINISH SANCTUARY (Y = 16 -> 44 m)
+            // =========================================================================
+            Vector3 pApproachDip = P(-8f, 12f, 94f);
+            Vector3 pChimneyBase = P(-22f, 12f, 106f);
+            Vector3 pChimneyL1Start = P(-30f, 21f, 112f);
+            Vector3 pChimneyL1End = P(-50f, 21f, 126f);
+            Vector3 pChimneyL2Start = P(-54f, 28f, 129f);
+            Vector3 pChimneyL2End = P(-74f, 28f, 143f);
+            Vector3 pChimneyL3Start = P(-78f, 36f, 146f);
+            Vector3 pChimneyL3End = P(-98f, 36f, 160f);
+            Vector3 pBluffBridgeEnd = P(-124f, 44f, 169f);
+            Vector3 pFinishEnd = P(-178f, 44f, 188f);
+
+            AddSlopeSegment("A4_ApproachChute", pConvEnd, pApproachDip, 19f, 0f, RouteSurfaceStyle.GoldChute, 0f, "Aqueduct");
+            AddFlatSegment("A4_ChimneyBaseTerrace", pApproachDip, pChimneyBase, 19f, 3.5f, 1.5f, 1.5f, RouteSurfaceStyle.StoneDeck, "CliffTerrace");
+            AddPole("A4_ChimneyEntryPole", P(-20f, 13f, 104f), 17f);
+
+            AddWallAlongSegment("A4_ChimneyWallL", pChimneyL1Start, pChimneyL3End, -8.2f, 19f, 46f, 2.4f, true, RouteSurfaceStyle.MossWallRun);
+            AddWallAlongSegment("A4_ChimneyWallR", pChimneyL1Start, pChimneyL3End, 8.2f, 19f, 46f, 2.4f, true, RouteSurfaceStyle.MossWallRun);
+
+            AddFlatSegment("A4_ChimneyStep1", pChimneyL1Start, pChimneyL1End, 16.5f, 3.0f, 2.5f, 1.5f, RouteSurfaceStyle.StoneDeck, "ChimneyLedge");
+            AddPole("A4_ChimneyPole1", P(-46f, 21.5f, 123f), 17f);
+
+            AddFlatSegment("A4_ChimneyStep2", pChimneyL2Start, pChimneyL2End, 16.5f, 3.0f, 2.5f, 1.5f, RouteSurfaceStyle.StoneDeck, "ChimneyLedge");
+            AddPole("A4_ChimneyPole2", P(-70f, 28.5f, 140f), 17f);
+            AddWaypoint("Rock Chimney Mid Ascent", "Act 4 Â· Coastal Bluff Ascent", P(-64f, 28f, 136f), HeadingBetween(pChimneyL1Start, pChimneyL3End));
+
+            AddFlatSegment("A4_ChimneyTop", pChimneyL3Start, pChimneyL3End, 17.5f, 3.5f, 2.5f, 1.5f, RouteSurfaceStyle.StoneDeck, "CliffTerrace");
+            AddSlopeSegment("A4_BluffSummitBridge", pChimneyL3End, pBluffBridgeEnd, 17.5f, 0f, RouteSurfaceStyle.GoldChute, 1.0f, "RockBridge");
+            AddPole("A4_SummitPole", P(-118f, 41.5f, 167f), 16f);
+
+            float finishYaw = HeadingBetween(pBluffBridgeEnd, pFinishEnd);
+            AddFlatSegment("A4_FinishSanctuaryBluff", pBluffBridgeEnd, pFinishEnd, 26f, 5.0f, 2.0f, 2.0f, RouteSurfaceStyle.StoneDeck, "FinishBluff");
+            Vector3 finishCenter = Vector3.Lerp(pBluffBridgeEnd, pFinishEnd, 0.52f);
+            AddWaypoint("Finish Sanctuary Bluff", "Act 4 Â· Convent Finish Sanctuary", finishCenter, finishYaw);
 
             // =========================================================================
             // ROUTE DEFINITION (5 CHECKPOINTS + UNOBSTRUCTED FINISH GATE)
@@ -405,18 +411,18 @@ namespace JungleMomentum.Editor
                 routeId = "convent-cliffs",
                 routeName = "Convent Cliffs",
                 characterId = "solana",
-                parTimeMs = 68000,
+                parTimeMs = 66000,
                 twoStarTimeMs = 90000,
-                styleTarget = 3200,
+                styleTarget = 3800,
                 threeStarMinPeakStyleRank = StyleRank.S,
                 threeStarRequiresZeroFalls = true,
-                voidKillY = -12f,
-                startSectionName = "Act 1 · High Grassy Cliff Overlook",
+                voidKillY = -22f,
+                startSectionName = "Act 1 Â· High Convent Overlook",
                 startGate = new RouteGateData
                 {
-                    TriggerCenter = new Vector3(8f, 77f, 8f),
-                    TriggerHalfExtents = new Vector3(13f, 7f, 6f),
-                    TriggerYawDeg = 45f
+                    TriggerCenter = P(0f, 85f, 12f),
+                    TriggerHalfExtents = new Vector3(10.5f, 6.0f, 4.0f),
+                    TriggerYawDeg = 0f
                 },
                 checkpoints = new[]
                 {
@@ -424,62 +430,62 @@ namespace JungleMomentum.Editor
                     {
                         Index = 0,
                         Label = "CP 1",
-                        SectionName = "Act 2 · Hillside Cobblestone Chute",
-                        TriggerCenter = new Vector3(61f, 38f, 162f),
-                        TriggerHalfExtents = new Vector3(13f, 8f, 8f),
-                        RespawnPosition = new Vector3(61f, 34f, 158f),
-                        RespawnYawDeg = 356f,
-                        TriggerYawDeg = 356f
+                        SectionName = "Act 2 Â· Banked S-Curve Aqueduct",
+                        TriggerCenter = P(88f, 68f, 166f),
+                        TriggerHalfExtents = new Vector3(10.5f, 7.0f, 6.0f),
+                        RespawnPosition = P(84f, 64f, 166f),
+                        RespawnYawDeg = 90f,
+                        TriggerYawDeg = 90f
                     },
                     new RouteCheckpointData
                     {
                         Index = 1,
                         Label = "CP 2",
-                        SectionName = "Act 2 · Waterfall Gorge Basin",
-                        TriggerCenter = new Vector3(66f, 18f, 320f),
-                        TriggerHalfExtents = new Vector3(13f, 8f, 8f),
-                        RespawnPosition = new Vector3(62f, 14f, 316f),
-                        RespawnYawDeg = 45f,
-                        TriggerYawDeg = 45f
+                        SectionName = "Act 2 Â· Enclosed Waterfall Grotto",
+                        TriggerCenter = P(322f, 10f, 96f),
+                        TriggerHalfExtents = new Vector3(11.5f, 7.5f, 7.0f),
+                        RespawnPosition = P(324f, 6f, 92f),
+                        RespawnYawDeg = 162f,
+                        TriggerYawDeg = 152f
                     },
                     new RouteCheckpointData
                     {
                         Index = 2,
                         Label = "CP 3",
-                        SectionName = "Act 3 · Lakeside Switchback",
-                        TriggerCenter = new Vector3(210f, 17f, 325f),
-                        TriggerHalfExtents = new Vector3(14f, 8.5f, 9f),
-                        RespawnPosition = new Vector3(206f, 12.6f, 329f),
-                        RespawnYawDeg = 137f,
-                        TriggerYawDeg = 137f
+                        SectionName = "Act 3 Â· 180Â° Canyon Switchback",
+                        TriggerCenter = P(343f, 14f, 12f),
+                        TriggerHalfExtents = new Vector3(11.5f, 7.5f, 7.0f),
+                        RespawnPosition = P(343f, 10f, 12f),
+                        RespawnYawDeg = 188f,
+                        TriggerYawDeg = 175f
                     },
                     new RouteCheckpointData
                     {
                         Index = 3,
                         Label = "CP 4",
-                        SectionName = "Act 4 · Low Arched Stone Bridge",
-                        TriggerCenter = new Vector3(156f, 14f, 184f),
-                        TriggerHalfExtents = new Vector3(14f, 8.5f, 9f),
-                        RespawnPosition = new Vector3(154f, 9.8f, 185f),
-                        RespawnYawDeg = 99f,
-                        TriggerYawDeg = 99f
+                        SectionName = "Act 3 Â· Dual-Line Gorge & Ridge",
+                        TriggerCenter = P(256f, 20f, -46f),
+                        TriggerHalfExtents = new Vector3(11.5f, 7.5f, 7.0f),
+                        RespawnPosition = P(256f, 16f, -46f),
+                        RespawnYawDeg = 282f,
+                        TriggerYawDeg = 272f
                     },
                     new RouteCheckpointData
                     {
                         Index = 4,
                         Label = "CP 5",
-                        SectionName = "Act 4 · Convent Terraces",
-                        TriggerCenter = new Vector3(262f, 15f, 164f),
-                        TriggerHalfExtents = new Vector3(14f, 8.5f, 9f),
-                        RespawnPosition = new Vector3(258f, 10.9f, 164.5f),
-                        RespawnYawDeg = 96f,
-                        TriggerYawDeg = 96f
+                        SectionName = "Act 4 Â· Coastal Bluff Ascent",
+                        TriggerCenter = P(36f, 20f, 62f),
+                        TriggerHalfExtents = new Vector3(12.0f, 8.0f, 7.0f),
+                        RespawnPosition = P(36f, 16f, 62f),
+                        RespawnYawDeg = 308f,
+                        TriggerYawDeg = 305f
                     }
                 },
                 finishGate = new RouteGateData
                 {
-                    TriggerCenter = new Vector3(finishCenter.x, 34f, finishCenter.z),
-                    TriggerHalfExtents = new Vector3(16f, 9.5f, 22f),
+                    TriggerCenter = new Vector3(finishCenter.x, 50f, finishCenter.z),
+                    TriggerHalfExtents = new Vector3(14.0f, 9.0f, 22.0f),
                     TriggerYawDeg = finishYaw
                 }
             };

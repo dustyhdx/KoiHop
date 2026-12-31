@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Mat_KoraCream
-  m_Shader: {fileID: 4800000, guid: fae1d97a14665d648a450c78eaf94ecf, type: 3}
+  m_Shader: {fileID: 4800000, guid: fdc44cf3d844dbe459da1ecc927d06ee, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
