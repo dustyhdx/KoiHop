@@ -10,8 +10,7 @@ Clear the parkour, beat your score, get the date.
 - **Momentum movement:** bhop, air strafe and chain your way through jungle parkour courses
 - **Dating sim:** finishing courses moves your romance forward, and better scores unlock new dates
 - **Body-based physics:** each character's upper and lower body proportions change inertia and handling
-- **Anime look:** toon shading inspired by Zenless Zone Zero
-
+- **Anime look:** toon shading
 ## Engine
 
 Unity
