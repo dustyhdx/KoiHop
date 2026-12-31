@@ -42,10 +42,10 @@ MonoBehaviour:
   Path: ../../FMOD/JungleMomentum/Build/Desktop/VO_JP.bank
   Name: VO_JP
   StudioPath: bank:/VO_JP
-  lastModified: 639342784018655744
+  lastModified: 639342860785711488
   FileSizes:
   - Name: Desktop
-    Value: 2339072
+    Value: 11212320
   Exists: 1
 --- !u!114 &-4626357036692464842
 MonoBehaviour:
@@ -62,7 +62,7 @@ MonoBehaviour:
   Path: ../../FMOD/JungleMomentum/Build/Desktop/Master.bank
   Name: Master
   StudioPath: bank:/Master
-  lastModified: 639342771106740840
+  lastModified: 639342860773649021
   FileSizes:
   - Name: Desktop
     Value: 1090
@@ -82,7 +82,7 @@ MonoBehaviour:
   Path: ../../FMOD/JungleMomentum/Build/Desktop/Master.strings.bank
   Name: Master.strings
   StudioPath: bank:/Master.strings
-  lastModified: 639342771106750878
+  lastModified: 639342860773674019
   FileSizes:
   - Name: Desktop
     Value: 832
@@ -111,7 +111,7 @@ MonoBehaviour:
   StringsBanks:
   - {fileID: -3316850982642840503}
   cacheVersion: 132096
-  cacheTime: 639342784018655744
+  cacheTime: 639342860785711488
   SerializableEventsDict:
   - key: event:/VO/Dialogue
     index: 0

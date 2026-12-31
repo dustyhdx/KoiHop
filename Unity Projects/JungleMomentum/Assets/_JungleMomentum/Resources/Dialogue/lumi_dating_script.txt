@@ -1,0 +1,255 @@
+# LUMI
+# Tags on "You:" lines describe Lumi's sprite and framing while the player speaks.
+# [Choice] options are the player's line or action. Play one [Branch], then continue at [Merge].
+# ProfileVoice: VO_Lumi_Profile_01
+
+
+=== PROFILE CARD ===
+
+Name: Lumi
+Bio: "Third-year sports science. I'll fix your bike chain, help you move, and beat you at one-on-one. Loser buys popsicles. That's the rule."
+Tags: Pickup Basketball | Fixes Bikes | Keeps Score
+
+
+=== DATE 1 (1 HEART): LOSER BUYS ===
+# The outdoor court behind the campus rec center. Evening; the floodlights are buzzing on. Lumi, in her green track jacket and black shorts, is shooting free throws alone.
+
+[Expression: smile] [Camera: medium] [Voice: VO_Lumi_D1_01] Lumi: *sinks one without looking over* "Hey! You actually showed."
+
+[Expression: smile] [Camera: medium] You: "You texted me 'court, seven, wear shoes you can move in.'"
+
+[Expression: smirk] [Camera: medium] [Voice: VO_Lumi_D1_02] Lumi: *looks down at your feet, then back up* "And you wore those. Okay. Bold."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Lumi_D1_03] Lumi: "My Thursday group bailed. Midterms. Cowards, every one of them." *bounces the ball to you* "So it's you and me. First to eleven."
+
+[Expression: neutral] [Camera: medium] You: "What are we playing for?"
+
+[Expression: smile] [Camera: medium] [Voice: VO_Lumi_D1_04] Lumi: "Loser buys popsicles. That's the rule. It's always been the rule."
+
+[Choice: D1-C1]
+A: "Fine. Get your wallet ready."
+B: "Go easy on me?"
+C: *Check the ball back and drive past her before she's set.*
+
+[Branch: D1-C1-A]
+[Expression: surprised] [Camera: close-up] [Voice: VO_Lumi_D1_05A_1] Lumi: "Ooh. Look at you, talking big."
+[Expression: smirk] [Camera: medium] [Voice: VO_Lumi_D1_05A_2] Lumi: "I'm remembering that. I'm going to say it back to you when it's eleven to three."
+
+[Branch: D1-C1-B]
+[Expression: smirk] [Camera: medium] [Voice: VO_Lumi_D1_05B_1] Lumi: "No."
+[Expression: smile] [Camera: medium] [Voice: VO_Lumi_D1_05B_2] Lumi: "...You can have first possession. That's charity. Don't get used to it."
+
+[Branch: D1-C1-C]
+[Expression: surprised] [Camera: close-up] [Voice: VO_Lumi_D1_05C_1] Lumi: *spins as you go by* "Hey—!"
+[Expression: smile] [Camera: medium] [Voice: VO_Lumi_D1_05C_2] Lumi: *laughing as she chases down the rebound* "Okay! Cheap shot. Now it's a game."
+
+[Merge: D1-C1]
+[Expression: smile] [Camera: medium] [Voice: VO_Lumi_D1_06] Lumi: *twenty minutes later, flat on her back on the court, breathing hard* "Eleven... to seven."
+
+[Expression: smirk] [Camera: medium] [Voice: VO_Lumi_D1_07] Lumi: "You're not bad. You hesitate going left, though. Every time. Like your left hand owes you money."
+
+[Expression: neutral] [Camera: medium] You: "You noticed that?"
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Lumi_D1_08] Lumi: *sits up and pulls her jacket zipper down for air* "On a court, I notice everything. Off a court, I walk into glass doors."
+
+[Expression: smile] [Camera: medium] [Voice: VO_Lumi_D1_09] Lumi: *on the curb outside the convenience store, holding the melon popsicle you paid for* "Victory tastes like melon. Just so you know."
+
+[Expression: smile] [Camera: medium] You: "You kept score out loud. The whole game."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Lumi_D1_10] Lumi: "Somebody has to. The guys in my group 'forget' when they're losing." *takes too big a bite and winces* "Brain freeze. Worth it."
+
+[Expression: surprised] [Camera: close-up] [Voice: VO_Lumi_D1_11] Lumi: *a guy on a bike slows down across the street and yells, "Lumi! Is that a date?!" She chokes on her popsicle.*
+
+[Expression: blush] [Camera: close-up] [Voice: VO_Lumi_D1_12] Lumi: "It's— NO. Go home, Daichi!" *he pedals off, cackling* "...He's in my lab group. He's an idiot. Ignore him."
+
+[Choice: D1-C2]
+A: "So... was it?"
+B: "I mean, I did pay."
+
+[Branch: D1-C2-A]
+[Expression: blush] [Camera: close-up] [Voice: VO_Lumi_D1_13A_1] Lumi: *stares very hard at her popsicle* "I said 'court, seven.' That's a basketball thing. That's a normal basketball thing."
+[Expression: soft] [Camera: medium] [Voice: VO_Lumi_D1_13A_2] Lumi: "...I did change my shirt twice before I came. Don't think about that too much."
+
+[Branch: D1-C2-B]
+[Expression: annoyed] [Camera: medium] [Voice: VO_Lumi_D1_13B_1] Lumi: "Paying because you lost doesn't count. That's a debt. Totally different thing."
+[Expression: blush] [Camera: close-up] [Voice: VO_Lumi_D1_13B_2] Lumi: "A date is when you pay on purpose. I think. I don't usually get that far."
+
+[Merge: D1-C2]
+[Expression: neutral] [Camera: medium] [Voice: VO_Lumi_D1_14] Lumi: *stands, brushes off her shorts, back up to full speed* "Okay. Same time Thursday? I want to fix your left hand."
+
+[Expression: neutral] [Camera: medium] You: "And if I win next time?"
+
+[Expression: smirk] [Camera: medium] [Voice: VO_Lumi_D1_15] Lumi: "Then I buy. But you won't."
+
+[Expression: soft] [Camera: close-up] [Voice: VO_Lumi_D1_16] Lumi: *starts jogging off, then turns and walks backward under the streetlight* "Hey. For the record? I had a really good time. Like, a really good time." *she turns and runs before you can answer*
+
+
+=== DATE 2 (2 HEARTS): FOURTH FLOOR, NO ELEVATOR ===
+# A walk-up apartment building near campus, Saturday afternoon. Lumi is moving. A borrowed van is double-parked outside, and she's already carried most of it up alone. Her track jacket is tied around her waist.
+
+[Expression: smile] [Camera: medium] [Voice: VO_Lumi_D2_01] Lumi: *coming down the front steps two at a time* "You came! Perfect. Grab the other end of the couch."
+
+[Expression: smile] [Camera: medium] You: "Hello to you too."
+
+[Expression: smile] [Camera: medium] [Voice: VO_Lumi_D2_02] Lumi: *wipes her forehead with her wrist* "Hi. Hello. Thank you for coming. Couch."
+
+[Expression: smirk] [Camera: medium] [Voice: VO_Lumi_D2_03] Lumi: *walking backward up the stairs, taking most of the weight without being asked* "Tight turn at the second landing. I measured. It fits if we believe in it."
+
+[Choice: D2-C1]
+A: "Why didn't you ask your friends to help?"
+B: "You're carrying all of it. Let me take more."
+C: "How did you get everything else up here by yourself?"
+
+[Branch: D2-C1-A]
+[Expression: neutral] [Camera: medium] [Voice: VO_Lumi_D2_04A_1] Lumi: "They'd come. They'd also eat all my food and call me 'man' for six hours straight."
+[Expression: spacey] [Camera: medium] [Voice: VO_Lumi_D2_04A_2] Lumi: *shifts her grip on the armrest* "...Didn't really feel like being 'man' today."
+
+[Branch: D2-C1-B]
+[Expression: surprised] [Camera: close-up] [Voice: VO_Lumi_D2_04B_1] Lumi: "I've got it, I always—" *she looks at you over the armrest. The couch tips toward you as she lets go a little.*
+[Expression: soft] [Camera: medium] [Voice: VO_Lumi_D2_04B_2] Lumi: "...Okay. Yeah. That's actually a lot better. Thanks."
+
+[Branch: D2-C1-C]
+[Expression: smirk] [Camera: medium] [Voice: VO_Lumi_D2_04C_1] Lumi: "One box at a time and a whole lot of spite."
+[Expression: annoyed] [Camera: medium] [Voice: VO_Lumi_D2_04C_2] Lumi: "My legs are going to file a complaint tomorrow. Pivot. Your other left."
+
+[Merge: D2-C1]
+[Expression: neutral] [Camera: medium] [Voice: VO_Lumi_D2_05] Lumi: *an hour later, cross-legged on the bare floor of the new place, takeout between you* "I'm paying for dinner. Don't fight me. That makes us even for the popsicles."
+
+[Expression: neutral] [Camera: medium] You: "I lost those popsicles fair and square."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Lumi_D2_06] Lumi: "Yeah, and then you carried a couch up four floors. The couch tips it. I did the math."
+
+[Expression: surprised] [Camera: close-up] [Voice: VO_Lumi_D2_07] Lumi: *she drags over a box marked MISC to use as a table. The flap falls open, and a sleeve of pale blue chiffon slides out.*
+
+[Expression: blush] [Camera: close-up] [Voice: VO_Lumi_D2_08] Lumi: *shoves it back in way too fast* "That's— nothing. It's a dress. For Kana's wedding. She was my roommate first year."
+
+[Expression: neutral] [Camera: medium] You: "You don't sound excited."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Lumi_D2_09] Lumi: "No, I am! I'm a bridesmaid. She picked the color. She picked everything, actually. I just have to stand there and not trip."
+
+[Expression: spacey] [Camera: medium] [Voice: VO_Lumi_D2_10] Lumi: *pokes at her noodles* "Funny thing. First year, I liked this guy. We hung out every day. Basketball, ramen, the whole deal."
+
+[Expression: soft] [Camera: close-up] [Voice: VO_Lumi_D2_11] Lumi: "He asked me how he should ask Kana out. And I gave him really good advice." *a short laugh* "Like, really good."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Lumi_D2_12] Lumi: "It's fine. That was years ago. I'm happy for them, for real." *picks at the tape on the box* "I'm just always everybody's wingman, you know? Never the... other thing."
+
+[Choice: D2-C2]
+A: "I'd like to see you in the dress."
+B: "He gave up a great one-on-one partner."
+C: *Say nothing. Just put the last dumpling on her side.*
+
+[Branch: D2-C2-A]
+[Expression: blush] [Camera: close-up] [Voice: VO_Lumi_D2_13A_1] Lumi: *nearly drops her chopsticks* "You can't just say that while I'm eating."
+[Expression: soft] [Camera: medium] [Voice: VO_Lumi_D2_13A_2] Lumi: "...It's very blue. I look like a pool float in it. Probably. I haven't checked in a real mirror."
+
+[Branch: D2-C2-B]
+[Expression: surprised] [Camera: close-up] [Voice: VO_Lumi_D2_13B_1] Lumi: *laughs before she can stop herself* "That's the nicest thing anyone's ever said to me, and it's about basketball."
+[Expression: smile] [Camera: medium] [Voice: VO_Lumi_D2_13B_2] Lumi: "No, it's good. That's exactly the right thing, actually."
+
+[Branch: D2-C2-C]
+[Expression: surprised] [Camera: close-up] [Voice: VO_Lumi_D2_13C_1] Lumi: "That's the last one. You love those."
+[Expression: soft] [Camera: medium] [Voice: VO_Lumi_D2_13C_2] Lumi: *she eats it, and for a second her shoulder leans into yours* "...Okay. Thanks. Seriously."
+
+[Merge: D2-C2]
+[Expression: neutral] [Camera: medium] [Voice: VO_Lumi_D2_14] Lumi: *jumps up and starts stacking containers, suddenly very busy* "Okay! So. Uh. The wedding. I get a plus-one."
+
+[Expression: blush] [Camera: close-up] [Voice: VO_Lumi_D2_15] Lumi: *not looking at you* "Kana keeps asking who. I keep saying 'TBD.' Now she says 'TBD' back to me in this voice."
+
+[Expression: blush] [Camera: close-up] You: "Are you asking me?"
+
+[Expression: blush] [Camera: close-up] [Voice: VO_Lumi_D2_16] Lumi: "I'm— yes. As my plus-one. That's the word. Plus-one." *a beat* "You can say no. It's a whole Saturday. There'll probably be a cha-cha slide."
+
+[Expression: surprised] [Camera: medium] You: "I'll come."
+
+[Expression: smile] [Camera: close-up] [Voice: VO_Lumi_D2_17] Lumi: *the grin breaks out before she can stop it* "Cool. Cool! Great." *then, quieter, holding the door for you* "...Wear something nice. I might wear the dress."
+
+
+=== DATE 3 (3 HEARTS): THE BOUQUET ===
+# A wedding reception in a converted brick warehouse downtown. String lights, a loud band. You find Lumi on the loading-dock steps out back: pale blue dress, her green track jacket over it, borrowed heels beside her, the bride's bouquet in her lap.
+
+[Expression: annoyed] [Camera: medium] [Voice: VO_Lumi_D3_01] Lumi: *doesn't look up* "Don't. Don't say anything."
+
+[Expression: annoyed] [Camera: medium] You: "You caught the bouquet."
+
+[Expression: annoyed] [Camera: medium] [Voice: VO_Lumi_D3_02] Lumi: "It was coming right at my face! What was I supposed to do, take it to the face? I have reflexes. That's not my fault."
+
+[Expression: blush] [Camera: close-up] [Voice: VO_Lumi_D3_03] Lumi: "Kana's aunt screamed. Somebody's uncle got it on video. That's going to be at every family thing forever."
+
+[Expression: neutral] [Camera: medium] You: *Sit down next to her.* "For what it's worth, it was a really clean catch."
+
+[Expression: smile] [Camera: medium] [Voice: VO_Lumi_D3_04] Lumi: *a reluctant laugh* "It was, right? One hand. Didn't even look." *tugs the jacket tighter, then glances down at the dress* "...So. You haven't said anything about this."
+
+[Choice: D3-C1]
+A: "You look beautiful."
+B: "I didn't know you owned shoes that weren't sneakers."
+C: "I was waiting until you stopped glaring at everyone."
+
+[Branch: D3-C1-A]
+[Expression: blush] [Camera: close-up] [Voice: VO_Lumi_D3_05A_1] Lumi: *opens her mouth. Closes it.* "...Wow. Okay. Straight in, no warm-up."
+[Expression: soft] [Camera: medium] [Voice: VO_Lumi_D3_05A_2] Lumi: "Thanks. I've been hearing 'you clean up good' all night. That's... different. That's a lot different."
+
+[Branch: D3-C1-B]
+[Expression: smirk] [Camera: medium] [Voice: VO_Lumi_D3_05B_1] Lumi: "I don't. They're Kana's sister's. They're trying to kill me."
+[Expression: soft] [Camera: close-up] [Voice: VO_Lumi_D3_05B_2] Lumi: *wiggles her bare toes on the concrete* "...You looked at my feet, though. Which means you looked at the rest on the way down. Just saying."
+
+[Branch: D3-C1-C]
+[Expression: annoyed] [Camera: medium] [Voice: VO_Lumi_D3_05C_1] Lumi: "I wasn't glaring." *a beat* "I was a little glaring."
+[Expression: blush] [Camera: close-up] [Voice: VO_Lumi_D3_05C_2] Lumi: "...So you were watching me? Before? Okay. Just checking."
+
+[Merge: D3-C1]
+[Expression: neutral] [Camera: medium] [Voice: VO_Lumi_D3_06] Lumi: "Kana cried during the vows. He cried. And I kept waiting to feel weird about it."
+
+[Expression: soft] [Camera: medium] [Voice: VO_Lumi_D3_07] Lumi: "Nothing. Just happy for them. Guess I got over it ages ago and never noticed." *she glances sideways at you* "Been busy."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Lumi_D3_08] Lumi: *fishes her phone out of the jacket pocket and opens a note titled with your name* "So. I keep a list. Who owes who. Popsicles, dinners, the couch, the cab here."
+
+[Expression: spacey] [Camera: medium] [Voice: VO_Lumi_D3_09] Lumi: *stares at the bottom line* "We're even. Exactly even, as of tonight. And I hate it. Even means done. Nobody owes anybody a call."
+
+[Expression: soft] [Camera: close-up] [Voice: VO_Lumi_D3_10] Lumi: *holds down the note until it asks if she's sure, then deletes it* "So I don't want to keep score with you anymore."
+
+[Choice: D3-C2]
+A: "Then I'll just call you. No reason needed."
+B: "Good. I was losing that one anyway."
+C: *Take her hand.*
+
+[Branch: D3-C2-A]
+[Expression: surprised] [Camera: close-up] [Voice: VO_Lumi_D3_11A_1] Lumi: "...You can just do that?"
+[Expression: smile] [Camera: medium] [Voice: VO_Lumi_D3_11A_2] Lumi: "Huh. Okay. Yeah. Do that. A lot."
+
+[Branch: D3-C2-B]
+[Expression: smirk] [Camera: medium] [Voice: VO_Lumi_D3_11B_1] Lumi: "You were losing so bad."
+[Expression: soft] [Camera: close-up] [Voice: VO_Lumi_D3_11B_2] Lumi: "...Thanks for not making this weird. I'm making it weird enough for both of us."
+
+[Branch: D3-C2-C]
+[Expression: surprised] [Camera: close-up] [Voice: VO_Lumi_D3_11C_1] Lumi: *her fingers grip back hard, then ease off* "Sorry. Strong grip. I don't— sorry."
+[Expression: soft] [Camera: medium] [Voice: VO_Lumi_D3_11C_2] Lumi: "Don't let go yet."
+
+[Merge: D3-C2]
+[Expression: neutral] [Camera: medium] [Voice: VO_Lumi_D3_12] Lumi: *stands up all at once, bouquet in one hand, heels in the other* "Okay. I'm doing this properly. Stand up."
+
+[Expression: neutral] [Camera: medium] You: "Doing what properly?"
+
+[Expression: blush] [Camera: close-up] [Voice: VO_Lumi_D3_13] Lumi: *squares her shoulders like she's at the free-throw line* "I like you. Not 'good teammate.' The other thing. The thing I'm never the one for."
+
+[Expression: blush] [Camera: close-up] [Voice: VO_Lumi_D3_14] Lumi: "Do you want to go out with me? Officially. On purpose. I'll pay. Every time, if you want."
+
+[Choice: D3-C3]
+A: "Yes. But I'm paying sometimes."
+B: *Kiss her.*
+
+[Branch: D3-C3-A]
+[Expression: smile] [Camera: close-up] [Voice: VO_Lumi_D3_15A_1] Lumi: "Ugh. Fine. We'll take turns. I'm not writing it down."
+[Expression: soft] [Camera: medium] [Voice: VO_Lumi_D3_15A_2] Lumi: "...That was a yes, though? Okay. Yeah. Okay."
+
+[Branch: D3-C3-B]
+[Expression: surprised] [Camera: close-up] [Voice: VO_Lumi_D3_15B_1] Lumi: *the bouquet crushes between you. She makes a small, startled sound, then kisses you back.*
+[Expression: blush] [Camera: close-up] [Voice: VO_Lumi_D3_15B_2] Lumi: "...I'm counting that as a yes."
+
+[Merge: D3-C3]
+[Expression: annoyed] [Camera: medium] [Voice: VO_Lumi_D3_16] Lumi: *inside, the band kicks into the cha-cha slide. She groans into your shoulder.* "Oh no. They're doing it."
+
+[Expression: smile] [Camera: medium] You: "You said there'd be a cha-cha slide."
+
+[Expression: smile] [Camera: medium] [Voice: VO_Lumi_D3_17] Lumi: "I said 'probably.' I didn't think I'd want to." *grabs your hand, already pulling you toward the door* "Come on. I'm not doing it alone."
+
+[Expression: soft] [Camera: close-up] [Voice: VO_Lumi_D3_18] Lumi: *stops at the door, barefoot, and kisses you once more, quick, like she's stealing a point* "That one's not on any list."

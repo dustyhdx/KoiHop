@@ -1,0 +1,238 @@
+# KORA
+# Tags on "You:" lines describe Kora's sprite and framing while the player speaks.
+# [Choice] options are the player's line or action. Play one [Branch], then continue at [Merge].
+# ProfileVoice: VO_Kora_Profile_01
+
+
+=== PROFILE CARD ===
+
+Name: Kora
+Bio: "I run the soft-serve machine at Highfield Creamery. We have an understanding. If I'm late, I'm probably early somewhere else."
+Tags: Soft Serve | Wrong Turns | Naming Things
+
+
+=== DATE 1 (1 HEART): THE OTHER FOUNTAIN ===
+# Millpond Park, Saturday noon. You've waited twenty minutes by the big stone fountain. Kora is on a bench across the lawn, next to a drinking fountain, holding two soft-serve cones.
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D1_01] Kora: *raises one cone in greeting. She doesn't get up.* "Hi. I've been at the fountain."
+
+[Expression: neutral] [Camera: medium] You: "So have I. The big one."
+
+[Expression: spacey] [Camera: medium] [Voice: VO_Kora_D1_02] Kora: *looks at the drinking fountain beside her. Then at the big one. Then back.* "...Mine also does water."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D1_03] Kora: *holds out a cone, which is leaning badly* "This one's yours. It was a swirl. Now it's more of a puddle with ambitions."
+
+[Expression: neutral] [Camera: medium] You: "You brought me ice cream?"
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D1_04] Kora: "I make it. At the creamery. Me and the machine have an understanding."
+
+[Expression: smirk] [Camera: medium] [Voice: VO_Kora_D1_05] Kora: "His name is Gerald. He only jams for other people."
+
+[Choice: D1-C1]
+A: "You named the machine Gerald?"
+B: *Bite straight into the melting cone.*
+C: "Did you bring napkins?"
+
+[Branch: D1-C1-A]
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D1_06A_1] Kora: "He looked like a Gerald. Large. Humming. Disappointed in everyone."
+[Expression: smirk] [Camera: medium] [Voice: VO_Kora_D1_06A_2] Kora: "Except me. I'm his exception."
+
+[Branch: D1-C1-B]
+[Expression: surprised] [Camera: close-up] [Voice: VO_Kora_D1_06B_1] Kora: *watches you, unblinking* "Straight in. No hesitation."
+[Expression: smile] [Camera: medium] [Voice: VO_Kora_D1_06B_2] Kora: "Respect. Most people lick around the edges like they're defusing it."
+
+[Branch: D1-C1-C]
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D1_06C_1] Kora: *checks her pockets. Produces a key, a bottle cap, and one sock.* "No."
+[Expression: neutral] [Camera: close-up] [Voice: VO_Kora_D1_06C_2] Kora: *offers you the sock* "It's from the clean pocket. Probably."
+
+[Merge: D1-C1]
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D1_07] Kora: *her own cone tips slowly sideways and lands on the grass. She looks down at it.* "...That one was mine."
+
+[Expression: spacey] [Camera: medium] [Voice: VO_Kora_D1_08] Kora: "It's fine. The ants have been very patient."
+
+[Expression: neutral] [Camera: medium] You: "What's the yellow tag on your ear?"
+
+[Expression: neutral] [Camera: close-up] [Voice: VO_Kora_D1_09] Kora: *touches it* "It came with the ears. Moo Week, at work. That ended two Aprils ago. Nobody told me to stop."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D1_10] Kora: "It says 042. I don't know what happened to one through forty-one. I try not to think about it."
+
+[Expression: spacey] [Camera: medium] [Voice: VO_Kora_D1_11] Kora: *tilts her head back and goes quiet for a long moment* "That cloud looks like a boat." *a pause* "Now it looks like a worse boat."
+
+[Choice: D1-C2]
+A: *Point at another cloud.* "What about that one?"
+B: "Does anything ever rattle you?"
+
+[Branch: D1-C2-A]
+[Expression: spacey] [Camera: medium] [Voice: VO_Kora_D1_12A_1] Kora: *squints at it for an unreasonably long time* "Gerald."
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D1_12A_2] Kora: "No. Gerald's taller."
+
+[Branch: D1-C2-B]
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D1_12B_1] Kora: "I dropped my ice cream two minutes ago."
+[Expression: neutral] [Camera: close-up] [Voice: VO_Kora_D1_12B_2] Kora: "I'm rattled right now. This is what it looks like."
+
+[Merge: D1-C2]
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D1_13] Kora: *stands, brushes grass off her stockings, and reads the back of her hand. In pen: MILK. KEYS. ???* "I have to go. I think."
+
+[Expression: neutral] [Camera: medium] You: "What are the question marks for?"
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D1_14] Kora: "I don't know. That's why I wrote them down."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D1_15] Kora: *sets off, stops, and turns around to walk the other way* "Next Saturday? Same fountain."
+
+[Expression: neutral] [Camera: medium] You: "Which one?"
+
+[Expression: smile] [Camera: close-up] [Voice: VO_Kora_D1_16] Kora: *gives it serious thought* "Doesn't matter. I'll find you. Eventually."
+
+
+=== DATE 2 (2 HEARTS): AFTER HOURS ===
+# Highfield Creamery, after closing. Chairs are stacked on the tables. Kora stands behind the counter with one arm inside a large, humming soft-serve machine.
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D2_01] Kora: "Oh good. You found it."
+
+[Expression: neutral] [Camera: medium] You: "There's a giant fiberglass cone on the roof."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D2_02] Kora: "I walked past it twice this morning." *pulls her arm out of the machine, holding a spoon* "Found my spoon."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D2_03] Kora: *pats the machine* "This is Gerald. He's in a mood. He made seventeen cones of air today. Just air and noise."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D2_04] Kora: "I'm making you a flavor. A new one. Pull up a stool."
+
+[Expression: neutral] [Camera: medium] You: "They're all upside down on the tables."
+
+[Expression: spacey] [Camera: medium] [Voice: VO_Kora_D2_05] Kora: *looks at the stools for a while, as if they've just arrived* "...So they are."
+
+[Choice: D2-C1]
+A: "What's going in the flavor?"
+B: "Can I help?"
+C: *Take a stool down and sit at the counter.*
+
+[Branch: D2-C1-A]
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D2_06A_1] Kora: *reads her hand* "Honey. Brown butter. Pinch of salt. And something I wrote down as 'the green one.'"
+[Expression: smirk] [Camera: medium] [Voice: VO_Kora_D2_06A_2] Kora: "We'll find out together. That's the fun part. Or the dangerous part."
+
+[Branch: D2-C1-B]
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D2_06B_1] Kora: *hands you the spoon from inside the machine* "You're head of tasting. And holding this."
+[Expression: neutral] [Camera: close-up] [Voice: VO_Kora_D2_06B_2] Kora: "Don't drop it in Gerald. He keeps things."
+
+[Branch: D2-C1-C]
+[Expression: surprised] [Camera: medium] [Voice: VO_Kora_D2_06C_1] Kora: *watches you do it* "Oh. They come down."
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D2_06C_2] Kora: "I've been sitting on the floor after close for two years."
+
+[Merge: D2-C1]
+[Expression: smile] [Camera: medium] [Voice: VO_Kora_D2_07] Kora: *pours everything into the hopper. Gerald shudders, hums, and produces a perfect swirl.* "He likes you. That's rare. He bit Dev."
+
+[Expression: neutral] [Camera: medium] You: "Machines don't bite."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D2_08] Kora: "Tell that to Dev's sleeve."
+
+[Expression: neutral] [Camera: close-up] [Voice: VO_Kora_D2_09] Kora: *hands you the cup and watches you taste it with no expression at all* "Well?"
+
+[Expression: neutral] [Camera: close-up] You: "It's really good. Is that... cardamom?"
+
+[Expression: spacey] [Camera: medium] [Voice: VO_Kora_D2_10] Kora: "Is it?" *takes a taste off your spoon* "Huh. It is." *looks at Gerald with deep suspicion*
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D2_11] Kora: "I didn't write down what I did. So that's the only one. Eat slowly."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D2_12] Kora: *leans on the counter, chin in her hand* "Dev asked if we're dating. I said I'd check."
+
+[Expression: spacey] [Camera: close-up] [Voice: VO_Kora_D2_13] Kora: *her expression doesn't change. She is genuinely asking.* "So. Are we?"
+
+[Choice: D2-C2]
+A: "I'd like us to be."
+B: "What do you think?"
+C: "Would you be okay with that?"
+
+[Branch: D2-C2-A]
+[Expression: neutral] [Camera: close-up] [Voice: VO_Kora_D2_14A_1] Kora: *nods slowly, like she's filing it somewhere safe* "Okay."
+[Expression: smirk] [Camera: medium] [Voice: VO_Kora_D2_14A_2] Kora: "I'll tell Dev. He's been keeping a chart."
+
+[Branch: D2-C2-B]
+[Expression: spacey] [Camera: medium] [Voice: VO_Kora_D2_14B_1] Kora: *thinks about it with visible effort* "I think I've never made anyone a flavor before."
+[Expression: soft] [Camera: medium] [Voice: VO_Kora_D2_14B_2] Kora: "I'll figure out the rest. I'm slow, but I get there."
+
+[Branch: D2-C2-C]
+[Expression: surprised] [Camera: close-up] [Voice: VO_Kora_D2_14C_1] Kora: "People don't usually ask if I'm okay with things. They ask if I'm awake."
+[Expression: soft] [Camera: medium] [Voice: VO_Kora_D2_14C_2] Kora: "...I'll get back to you. Properly. I'll write it down."
+
+[Merge: D2-C2]
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D2_15] Kora: *hangs up her apron, walks confidently into the broom closet, and walks back out* "Someone moved the door."
+
+[Expression: soft] [Camera: close-up] [Voice: VO_Kora_D2_16] Kora: *stops beside you on the way out* "Thanks for eating the only one. I'll remember it." *She says it like that doesn't happen often.*
+
+
+=== DATE 3 (3 HEARTS): THE RIGHT FOUNTAIN ===
+# Millpond Park, the night of the summer fair. You arrive at the big stone fountain ten minutes early. Kora is already there, sitting on the rim, holding two cones.
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D3_01] Kora: "Hi. I'm at the right one."
+
+[Expression: neutral] [Camera: medium] You: "You're early."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D3_02] Kora: "I practiced. Four times this week."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D3_03] Kora: "Once I ended up at the bus depot. Nice people. They gave me a map of the bus depot."
+
+[Expression: smile] [Camera: medium] [Voice: VO_Kora_D3_04] Kora: *hands you a cone. It is a perfect swirl.* "Still a swirl. I walked the last part very seriously."
+
+[Expression: neutral] [Camera: medium] You: "What's on your hand tonight?"
+
+[Expression: neutral] [Camera: close-up] [Voice: VO_Kora_D3_05] Kora: *turns it over. In pen: BIG FOUNTAIN. 7:00. TELL THEM.* "Oh. Right."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D3_06] Kora: *sets her cone down on the rim with great care* "I figured it out on Tuesday. In the walk-in freezer. Around three."
+
+[Expression: spacey] [Camera: medium] [Voice: VO_Kora_D3_07] Kora: "I was holding a tub of pistachio and thought, 'They'd like this.' Then I thought it about everything else in the freezer. That took a while."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D3_08] Kora: "I stayed in there until Dev opened the door. He said I'd gone a bit blue."
+
+[Expression: blush] [Camera: close-up] [Voice: VO_Kora_D3_09] Kora: *her voice stays perfectly level. Her face does not.* "I like you. Not like Gerald. More than Gerald."
+
+[Expression: blush] [Camera: medium] [Voice: VO_Kora_D3_10] Kora: "Don't tell Gerald."
+
+[Choice: D3-C1]
+A: "I like you too, Kora."
+B: "You stood in a freezer to work that out?"
+C: "Took you long enough."
+
+[Branch: D3-C1-A]
+[Expression: soft] [Camera: close-up] [Voice: VO_Kora_D3_11A_1] Kora: *nods, very slowly* "Oh good."
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D3_11A_2] Kora: "I had a plan if you didn't. It was mostly the bus depot."
+
+[Branch: D3-C1-B]
+[Expression: neutral] [Camera: medium] [Voice: VO_Kora_D3_11B_1] Kora: "It's where I think best. Nothing moves in there."
+[Expression: soft] [Camera: close-up] [Voice: VO_Kora_D3_11B_2] Kora: *holds out a hand* "My fingers still don't work properly. Could you hold this for a bit?"
+
+[Branch: D3-C1-C]
+[Expression: smirk] [Camera: medium] [Voice: VO_Kora_D3_11C_1] Kora: "I'm thorough. Slowly thorough."
+[Expression: smile] [Camera: medium] [Voice: VO_Kora_D3_11C_2] Kora: "Dev bet on Thursday. He owes me a dollar. I've never won anything before."
+
+[Merge: D3-C1]
+[Expression: spacey] [Camera: medium] [Voice: VO_Kora_D3_12] Kora: *across the pond, the fair lights come on all at once. She watches them for a long while.* "They do that every year. I'm surprised every year."
+
+[Expression: neutral] [Camera: medium] You: "Want to go over?"
+
+[Expression: soft] [Camera: medium] [Voice: VO_Kora_D3_13] Kora: *shifts along the rim until your shoulders touch* "In a minute. I want to stay at the right fountain a bit longer."
+
+[Choice: D3-C2]
+A: *Put your arm around her.*
+B: "So what happens now?"
+C: "You've got ice cream on your nose."
+
+[Branch: D3-C2-A]
+[Expression: soft] [Camera: close-up] [Voice: VO_Kora_D3_14A_1] Kora: *leans into you without hesitation* "Oh. Good. That's where that goes."
+[Expression: smile] [Camera: medium] [Voice: VO_Kora_D3_14A_2] Kora: "I'm writing that down later."
+
+[Branch: D3-C2-B]
+[Expression: spacey] [Camera: medium] [Voice: VO_Kora_D3_14B_1] Kora: *considers the question properly* "More dates. On purpose this time."
+[Expression: smirk] [Camera: medium] [Voice: VO_Kora_D3_14B_2] Kora: "I'll put it on my hand. Big letters."
+
+[Branch: D3-C2-C]
+[Expression: neutral] [Camera: close-up] [Voice: VO_Kora_D3_14C_1] Kora: *makes no move to wipe it off* "I know. I'm saving it."
+[Expression: soft] [Camera: close-up] [Voice: VO_Kora_D3_14C_2] Kora: *a pause* "...You can have it, if you want."
+
+[Merge: D3-C2]
+[Expression: soft] [Camera: close-up] [Voice: VO_Kora_D3_15] Kora: *leans in to kiss you and lands a little off, on the corner of your mouth. She doesn't pull away.* "...Close."
+
+[Expression: smile] [Camera: close-up] [Voice: VO_Kora_D3_16] Kora: "Hold still. I know where it is now." *She tries again, unhurried, and gets it exactly right.*
+
+[Expression: soft] [Camera: close-up] You: "Next Saturday. Same fountain?"
+
+[Expression: smile] [Camera: close-up] [Voice: VO_Kora_D3_17] Kora: "This one." *picks her cone back up. It has started to drip. She doesn't seem to mind.* "I know the way now."

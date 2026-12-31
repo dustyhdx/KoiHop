@@ -1,0 +1,275 @@
+# VEXA
+# Tags on "You:" lines describe Vexa's sprite and framing while the player speaks.
+# [Choice] options are the player's line or action. Play one [Branch], then continue at [Merge].
+# ProfileVoice: VO_Vexa_Profile_01
+
+
+=== PROFILE CARD ===
+
+Name: Vexa
+Bio: "I coach kickboxing at Brannock's on Tanner Street. Don't call me cute, don't make me wait, and if you're going to watch, watch properly."
+Tags: Street Food | Six A.M. Runs | Hates Losing
+
+
+=== DATE 1 (1 HEART): SQUARING UP ===
+# The Lantern Steps night market. Early evening. Vexa waits at the bottom of the stairs, arms crossed, oversized black jacket zipped to the collar. She has clearly been here a while.
+
+[Expression: annoyed] [Camera: medium] [Voice: VO_Vexa_D1_01] Vexa: "Finally."
+
+[Expression: annoyed] [Camera: medium] You: "I'm five minutes early."
+
+[Expression: annoyed] [Camera: medium] [Voice: VO_Vexa_D1_02] Vexa: *pushes off the railing* "And I was twenty. So compared to me, you're late."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D1_03] Vexa: "Let's get this straight. You caught my gym bag on the tram. Everything I own for work would've gone under the wheels."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D1_04] Vexa: *jabs a finger at your chest* "I don't owe people. So I'm buying you dinner, and after that we're even. Understood?"
+
+[Expression: neutral] [Camera: medium] You: "You could've just said thank you."
+
+[Expression: blush] [Camera: close-up] [Voice: VO_Vexa_D1_05] Vexa: "I'm saying it with food! That's more polite!"
+
+[Expression: annoyed] [Camera: medium] [Voice: VO_Vexa_D1_06] Vexa: *already climbing the steps* "Keep up."
+
+[Choice: D1-C1]
+A: "So is this a date?"
+B: "Your hair's a nice color. I could find you in any crowd."
+C: *Fall into step beside her without a word.*
+
+[Branch: D1-C1-A]
+[Expression: surprised] [Camera: close-up] [Voice: VO_Vexa_D1_07A_1] Vexa: *nearly misses a step* "What? No! It's a—"
+[Expression: annoyed] [Camera: medium] [Voice: VO_Vexa_D1_07A_2] Vexa: "It's a settlement. Like paperwork. With noodles."
+
+[Branch: D1-C1-B]
+[Expression: blush] [Camera: close-up] [Voice: VO_Vexa_D1_07B_1] Vexa: *grabs a fistful of pink and yanks it over her shoulder* "It's natural, before you ask. Everyone asks."
+[Expression: soft] [Camera: medium] [Voice: VO_Vexa_D1_07B_2] Vexa: *mutters, mostly to herself* "...Nice, huh." *She walks a little slower after that.*
+
+[Branch: D1-C1-C]
+[Expression: smirk] [Camera: medium] [Voice: VO_Vexa_D1_07C_1] Vexa: "Good. At least you can follow instructions."
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D1_07C_2] Vexa: *glances sideways* "Next to me is fine. Behind me is creepy."
+
+[Merge: D1-C1]
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D1_08] Vexa: *stops at a stall with a hand-painted sign: CHILI SKEWERS, HEAT 1 TO 5* "Two. Five."
+
+[Expression: neutral] [Camera: medium] You: "I don't get a say?"
+
+[Expression: smirk] [Camera: medium] [Voice: VO_Vexa_D1_09] Vexa: "You had a say. You were too slow."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D1_10] Vexa: *bites, chews, and her eyes flood instantly. She does not acknowledge this.* "...It's fine. It's mild."
+
+[Expression: neutral] [Camera: medium] You: "You're crying."
+
+[Expression: annoyed] [Camera: medium] [Voice: VO_Vexa_D1_11] Vexa: "It's smoke. From the grill. Eat yours."
+
+[Choice: D1-C2]
+A: *Eat yours without flinching.*
+B: *Hand her your water bottle.*
+C: "Heat five was a mistake, wasn't it?"
+
+[Branch: D1-C2-A]
+[Expression: surprised] [Camera: close-up] [Voice: VO_Vexa_D1_12A_1] Vexa: *stares* "How. How are you doing that."
+[Expression: annoyed] [Camera: medium] [Voice: VO_Vexa_D1_12A_2] Vexa: "Fine. Next week we're doing six. They'll make it if I ask nicely. Or loudly."
+
+[Branch: D1-C2-B]
+[Expression: blush] [Camera: close-up] [Voice: VO_Vexa_D1_12B_1] Vexa: *snatches it and drinks half in one go* "I wasn't going to ask for it."
+[Expression: soft] [Camera: medium] [Voice: VO_Vexa_D1_12B_2] Vexa: "...Thanks. If anyone from the gym hears about this, you're dead."
+
+[Branch: D1-C2-C]
+[Expression: annoyed] [Camera: medium] [Voice: VO_Vexa_D1_12C_1] Vexa: "I don't order mistakes."
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D1_12C_2] Vexa: *flags down the vendor, very quietly* "...Two milk teas. The big ones."
+
+[Merge: D1-C2]
+[Expression: surprised] [Camera: medium] [Voice: VO_Vexa_D1_13] Vexa: *stops dead at a ring-toss stall hung with rows of cross-eyed cat plushies* "..."
+
+[Expression: surprised] [Camera: medium] You: "You want one?"
+
+[Expression: annoyed] [Camera: medium] [Voice: VO_Vexa_D1_14] Vexa: "No. They're hideous. Look at its face. It's looking two places at once." *slaps a coin on the counter* "Three rings."
+
+[Expression: smirk] [Camera: medium] [Voice: VO_Vexa_D1_15] Vexa: *lands all three without seeming to aim* "Obviously."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D1_16] Vexa: *shoves the cat into your chest* "Here. For the bag. Now we're completely even."
+
+[Expression: neutral] [Camera: medium] You: "I thought dinner made us even."
+
+[Expression: blush] [Camera: close-up] [Voice: VO_Vexa_D1_17] Vexa: "Dinner was the debt. That's interest. Stop asking questions and hold it."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D1_18] Vexa: *looks at the stall, then at you, then at the stall again* "Same time next week. Here."
+
+[Expression: neutral] [Camera: medium] You: "But we're even. You don't owe me anything."
+
+[Expression: blush] [Camera: close-up] [Voice: VO_Vexa_D1_19] Vexa: "I know that!"
+
+[Expression: soft] [Camera: close-up] [Voice: VO_Vexa_D1_20] Vexa: *quieter, not quite looking at you* "...That's why I'm asking."
+
+
+=== DATE 2 (2 HEARTS): HAND WRAPS ===
+# Brannock's Gym after closing. Rain drums on the skylights. Only the lights over the heavy bags are on. Vexa sits on the ring apron with a roll of red hand wrap in her lap.
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D2_01] Vexa: "Shoes off. Nobody walks on my mats in street shoes."
+
+[Expression: neutral] [Camera: medium] You: "Hello to you too."
+
+[Expression: annoyed] [Camera: medium] [Voice: VO_Vexa_D2_02] Vexa: "Hello. Shoes."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D2_03] Vexa: *pats the apron beside her* "Hands. You said you wanted to learn. If you're going to hit something, you're doing it right, or you'll break your wrist and tell everyone it was my fault."
+
+[Expression: neutral] [Camera: close-up] [Voice: VO_Vexa_D2_04] Vexa: *loops the wrap over your thumb and pulls it tight across your knuckles, fast and certain* "Spread your fingers. Not like that. Like you mean it."
+
+[Choice: D2-C1]
+A: "You're really good at this."
+B: "You know you're holding my hand, right?"
+C: "Who taught you?"
+
+[Branch: D2-C1-A]
+[Expression: blush] [Camera: close-up] [Voice: VO_Vexa_D2_05A_1] Vexa: "Of course I'm good. I do this forty times a day."
+[Expression: annoyed] [Camera: medium] [Voice: VO_Vexa_D2_05A_2] Vexa: "...You don't have to say it so sincerely. It's weird. Say it normal."
+
+[Branch: D2-C1-B]
+[Expression: surprised] [Camera: close-up] [Voice: VO_Vexa_D2_05B_1] Vexa: *drops your hand, then grabs it right back* "I am wrapping your hand!"
+[Expression: blush] [Camera: medium] [Voice: VO_Vexa_D2_05B_2] Vexa: "It's completely different. Hold still or I'm starting over."
+
+[Branch: D2-C1-C]
+[Expression: soft] [Camera: medium] [Voice: VO_Vexa_D2_05C_1] Vexa: "My grandfather. Old Brannock. This was his place before it was mine."
+[Expression: smirk] [Camera: medium] [Voice: VO_Vexa_D2_05C_2] Vexa: "He made me wrap and unwrap for a month before I could touch a bag. I bit him once. He still comes in Tuesdays to tell me I'm doing everything wrong."
+
+[Merge: D2-C1]
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D2_06] Vexa: *ties her hair back, stands you in front of the heavy bag, and nudges your feet apart with her heel* "Jab. Turn the hip. Breathe out when you hit."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D2_07] Vexa: *watches you hit the bag. It barely sways.* "...Okay."
+
+[Expression: smirk] [Camera: medium] [Voice: VO_Vexa_D2_08] Vexa: "That was a very polite punch. Did you want to apologize to it?"
+
+[Expression: neutral] [Camera: close-up] [Voice: VO_Vexa_D2_09] Vexa: *steps in behind you, one palm flat on your stomach, the other on your shoulder* "From here. Not the arm. Again."
+
+[Expression: blush] [Camera: medium] [Voice: VO_Vexa_D2_10] Vexa: *the bag thumps hard. She steps back a little too fast.* "Better. That was... yeah. Better."
+
+[Expression: blush] [Camera: medium] You: "Why'd you jump back?"
+
+[Expression: annoyed] [Camera: medium] [Voice: VO_Vexa_D2_11] Vexa: "I didn't jump. I gave you room. Coaches give room. Look it up."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D2_12] Vexa: *drops onto the bench. Her hand goes to the black brace on her right knee, out of habit.* "A promoter called this morning. They want me back in the ring. Ten weeks from Saturday."
+
+[Expression: neutral] [Camera: medium] You: "That's good news, isn't it?"
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D2_13] Vexa: "Two years ago I tore this knee in a title fight. Third round. I was winning." *flexes it, watching it like it might talk back* "Surgeon says it'll hold."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D2_14] Vexa: "I said yes on the phone. Then I came in here and didn't kick the bag once. Not all day."
+
+[Expression: annoyed] [Camera: close-up] [Voice: VO_Vexa_D2_15] Vexa: "Don't look at me like that. I'm not scared. I'm being careful. There's a difference."
+
+[Choice: D2-C2]
+A: "Then kick it now. I'm right here."
+B: "Being scared of it doesn't make you less tough."
+C: *Take her hand, the way she took yours.*
+
+[Branch: D2-C2-A]
+[Expression: surprised] [Camera: close-up] [Voice: VO_Vexa_D2_16A_1] Vexa: "...Now?" *stands, rolls her shoulders, and the bag nearly jumps off its chain*
+[Expression: smile] [Camera: medium] [Voice: VO_Vexa_D2_16A_2] Vexa: "Huh. Okay. Okay! Did you see that? Tell me you saw that."
+
+[Branch: D2-C2-B]
+[Expression: annoyed] [Camera: close-up] [Voice: VO_Vexa_D2_16B_1] Vexa: "I just told you I'm not—" *stops*
+[Expression: blush] [Camera: medium] [Voice: VO_Vexa_D2_16B_2] Vexa: "...Fine. A little. If you repeat that, I'll deny it, and then I'll hit you."
+
+[Branch: D2-C2-C]
+[Expression: surprised] [Camera: close-up] [Voice: VO_Vexa_D2_16C_1] Vexa: *goes completely still* "Your wrap's coming loose."
+[Expression: soft] [Camera: medium] [Voice: VO_Vexa_D2_16C_2] Vexa: *doesn't let go* "...I'll fix it in a minute."
+
+[Merge: D2-C2]
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D2_17] Vexa: *unwinds the wraps from your hands, much slower than she put them on* "Ten weeks. I need someone to hold pads."
+
+[Expression: neutral] [Camera: medium] You: "I don't know how to hold pads."
+
+[Expression: smirk] [Camera: medium] [Voice: VO_Vexa_D2_18] Vexa: "Of course you don't. I'll teach you. Six a.m."
+
+[Expression: smirk] [Camera: medium] You: "Six?"
+
+[Expression: annoyed] [Camera: medium] [Voice: VO_Vexa_D2_19] Vexa: "Five-thirty if you complain."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D2_20] Vexa: *walks you to the door, then catches your sleeve before you step into the rain* "Hey."
+
+[Expression: soft] [Camera: close-up] [Voice: VO_Vexa_D2_21] Vexa: "You didn't laugh. When I told you about the knee. ...Thanks."
+
+[Expression: blush] [Camera: close-up] [Voice: VO_Vexa_D2_22] Vexa: *pushes you out by the shoulders* "Now go, before I'm nice to you twice in one night."
+
+
+=== DATE 3 (3 HEARTS): STILL STANDING ===
+# Ten weeks later. The loading dock behind the Corn Exchange arena, after the main card. A cold night. Vexa sits on the concrete steps, hood up, a bag of ice strapped to her right knee and fresh tape over one eyebrow.
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D3_01] Vexa: "You found the back door."
+
+[Expression: neutral] [Camera: medium] You: "You told me where it was. Three times."
+
+[Expression: annoyed] [Camera: medium] [Voice: VO_Vexa_D3_02] Vexa: "Because you get lost. You got lost at the night market. It's one street."
+
+[Expression: annoyed] [Camera: medium] You: "You were incredible in there."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D3_03] Vexa: *tugs the hood lower* "I lost."
+
+[Expression: smirk] [Camera: medium] [Voice: VO_Vexa_D3_04] Vexa: "Split decision. Two judges for her, one for me. The one for me has excellent taste."
+
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D3_05] Vexa: *taps the ice on her knee* "Five rounds. I kicked with it in the third, the same round as last time, and it held."
+
+[Expression: smile] [Camera: close-up] [Voice: VO_Vexa_D3_06] Vexa: "After the first bell I didn't think about it once. Not once."
+
+[Choice: D3-C1]
+A: "The judges got it wrong."
+B: "How's the eye?"
+C: *Sit on the step below hers, so you're face to face.*
+
+[Branch: D3-C1-A]
+[Expression: smirk] [Camera: medium] [Voice: VO_Vexa_D3_07A_1] Vexa: "Of course they did."
+[Expression: soft] [Camera: medium] [Voice: VO_Vexa_D3_07A_2] Vexa: "...No. She was good. I'll beat her next year. You're coming to that one too."
+
+[Branch: D3-C1-B]
+[Expression: annoyed] [Camera: medium] [Voice: VO_Vexa_D3_07B_1] Vexa: "It's a cut. I've had worse from doorframes."
+[Expression: blush] [Camera: close-up] [Voice: VO_Vexa_D3_07B_2] Vexa: *leans her forehead toward you anyway* "...You can look. Since you're obviously worried."
+
+[Branch: D3-C1-C]
+[Expression: surprised] [Camera: close-up] [Voice: VO_Vexa_D3_07C_1] Vexa: "What are you doing down there?"
+[Expression: soft] [Camera: medium] [Voice: VO_Vexa_D3_07C_2] Vexa: *pushes her hood back so you can see her properly* "...Fine. Stay."
+
+[Merge: D3-C1]
+[Expression: annoyed] [Camera: medium] [Voice: VO_Vexa_D3_08] Vexa: *reaches into her gym bag, then hesitates* "Don't laugh."
+
+[Expression: blush] [Camera: medium] [Voice: VO_Vexa_D3_09] Vexa: *unclips a cross-eyed cat plush from the strap, the twin of the one she won you* "I went back. The next day."
+
+[Expression: blush] [Camera: medium] You: "You said they were hideous."
+
+[Expression: blush] [Camera: close-up] [Voice: VO_Vexa_D3_10] Vexa: "They are! Look at it! It's been in my corner every session for ten weeks, and Old Brannock thinks it's lucky. I let him."
+
+[Expression: smirk] [Camera: medium] [Voice: VO_Vexa_D3_11] Vexa: "I looked for you between rounds. Every round. Third row, yelling all the wrong things."
+
+[Expression: soft] [Camera: medium] [Voice: VO_Vexa_D3_12] Vexa: "It helped anyway."
+
+[Expression: neutral] [Camera: close-up] [Voice: VO_Vexa_D3_13] Vexa: *stands, winces, and takes the front of your jacket in both fists* "Listen. I'm saying this once, properly, so pay attention."
+
+[Expression: blush] [Camera: close-up] [Voice: VO_Vexa_D3_14] Vexa: "I don't owe you anything. Not for the bag, not for the pads, not for ten weeks of six a.m."
+
+[Expression: soft] [Camera: close-up] [Voice: VO_Vexa_D3_15] Vexa: "I want you anyway. If you'll have me, you're mine. So? Answer."
+
+[Choice: D3-C2]
+A: *Kiss her.*
+B: "I've been yours since the heat-five skewers."
+C: "Say it twice and I'll answer."
+
+[Branch: D3-C2-A]
+[Expression: surprised] [Camera: close-up] [Voice: VO_Vexa_D3_16A_1] Vexa: *a sharp breath, then she kisses you back, hard enough to bump noses*
+[Expression: blush] [Camera: medium] [Voice: VO_Vexa_D3_16A_2] Vexa: "...Ow. That was the cut. Do it again anyway."
+
+[Branch: D3-C2-B]
+[Expression: annoyed] [Camera: close-up] [Voice: VO_Vexa_D3_16B_1] Vexa: "Since I was crying over a skewer? That was smoke!"
+[Expression: smile] [Camera: medium] [Voice: VO_Vexa_D3_16B_2] Vexa: *laughing as she hauls you in by the jacket and kisses you* "...Good. Same."
+
+[Branch: D3-C2-C]
+[Expression: annoyed] [Camera: close-up] [Voice: VO_Vexa_D3_16C_1] Vexa: "I said once!"
+[Expression: blush] [Camera: close-up] [Voice: VO_Vexa_D3_16C_2] Vexa: *glares, then says it right against your ear* "...I want you. That's twice. Don't you dare ask for three." *She kisses you before you can.*
+
+[Merge: D3-C2]
+[Expression: neutral] [Camera: medium] [Voice: VO_Vexa_D3_17] Vexa: *sits back down, pulls you down with her, and puts your arm around her shoulders herself* "My knee's cold. You're warm. This is practical."
+
+[Expression: neutral] [Camera: medium] You: "Of course."
+
+[Expression: smirk] [Camera: medium] [Voice: VO_Vexa_D3_18] Vexa: "The night market's open till midnight. Heat five. I'm buying."
+
+[Expression: smirk] [Camera: medium] You: "Still settling debts?"
+
+[Expression: smile] [Camera: close-up] [Voice: VO_Vexa_D3_19] Vexa: *hooks her arm through yours and pulls you to your feet* "No. Because I want to."
