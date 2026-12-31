@@ -26,9 +26,9 @@ Material:
     m_Ints: []
     m_Floats:
     - _ImpactInvert: 1
-    - _ImpactWeight: 0.0407937
-    - _WipeoutWeight: 0
+    - _ImpactWeight: 0
+    - _WipeoutWeight: 1
     m_Colors:
-    - _AccentColor: {r: 1, g: 0.8156863, b: 0, a: 1}
+    - _AccentColor: {r: 1, g: 0.82, b: 0, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -56236,7 +56236,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1037731353}
   - component: {fileID: 1037731355}
-  - component: {fileID: 1037731354}
+  - component: {fileID: 1037731356}
   m_Layer: 0
   m_Name: ConventCliffs_ValleyTerrain
   m_TagString: Untagged
@@ -56259,26 +56259,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 956756118}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!154 &1037731354
-TerrainCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1037731352}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 2
-  m_TerrainData: {fileID: 15600000, guid: b92bd1cf85bf33a4aaacbee0977ef2a2, type: 2}
-  m_EnableTreeColliders: 1
 --- !u!218 &1037731355
 Terrain:
   m_ObjectHideFlags: 0
@@ -56320,6 +56300,26 @@ Terrain:
   m_EnableTreesAndDetailsRayTracing: 0
   m_EnableHeightmapLODFrustumCulling: 1
   m_TreeMotionVectorModeOverride: 3
+--- !u!154 &1037731356
+TerrainCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1037731352}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_TerrainData: {fileID: 15600000, guid: b92bd1cf85bf33a4aaacbee0977ef2a2, type: 2}
+  m_EnableTreeColliders: 1
 --- !u!1 &1038321438
 GameObject:
   m_ObjectHideFlags: 0
@@ -110475,7 +110475,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2046436858}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.35836798, z: -0, w: 0.93358046}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 75.62, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
