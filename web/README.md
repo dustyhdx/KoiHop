@@ -49,7 +49,7 @@ Bunny hopping with air strafing is meant to be the fastest way to travel. Slides
 | --- | --- |
 | Slide boost, friction, freshness, downhill pull and cap, wall gain, air pickup | `FEEL` at the top of `src/physics.js` (`FEEL.on = false` gives the plain C# rules, which `tools/parity.mjs` uses) |
 | How fast she blends into each animation state | `BLEND` at the top of `src/hero.js` |
-| Air pose: squash, arm swing, stretch, strut, soft landing | `airPose()`, `airStep()` and `AIR` (arm spread per heroine) in `src/hero.js`, steered by vertical speed and `landIn()` in `src/game.js` |
+| Air pose: squash, sprinter arm swing, long legs, strut, soft landing | `airPose()`, `arm()`, `airStep()` and `AIR` (arm angles per heroine) in `src/hero.js`, steered by vertical speed and `landIn()` in `src/game.js` |
 | Hold to hop (touch button only), touch strafe strength | `read()` in `src/input.js` |
 | PC jump buffer, 50 ms | `PC_BUFFER` in `src/input.js` (touch uses `K.Buffer`, 120 ms) |
 | Mobile or PC: first guess and switching | `guess()`, `finger`, `mouse`, `setTouch()` in `src/input.js` |
