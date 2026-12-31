@@ -94,9 +94,9 @@ namespace JungleMomentum.Editor
             // =========================================================================
             AddRamp("S1_Chute1", -7.5f, 7.5f, 0f, 50f, 130f, 148f, RampRiseDir.NegZ, RouteSurfaceStyle.GoldChute);
             AddBox("S1_LintelDeck", -7.5f, 7.5f, 127.5f, 130f, 50f, 74f, false, RouteSurfaceStyle.StoneDeck);
-            AddBox("S1_LowLintelBeam", -7.5f, 7.5f, 131.35f, 134.8f, 58f, 61f, false, RouteSurfaceStyle.TempleLintel);
-            AddBox("S1_LintelPillarL", -9.2f, -7.5f, 127.5f, 135.5f, 58f, 61f, false, RouteSurfaceStyle.AccentPillar);
-            AddBox("S1_LintelPillarR", 7.5f, 9.2f, 127.5f, 135.5f, 58f, 61f, false, RouteSurfaceStyle.AccentPillar);
+            AddBox("S1_LowLintelBeam", -7.5f, 7.5f, 134.0f, 136.5f, 58f, 61f, false, RouteSurfaceStyle.TempleLintel);
+            AddBox("S1_LintelPillarL", -9.2f, -7.5f, 127.5f, 137.0f, 58f, 61f, false, RouteSurfaceStyle.AccentPillar);
+            AddBox("S1_LintelPillarR", 7.5f, 9.2f, 127.5f, 137.0f, 58f, 61f, false, RouteSurfaceStyle.AccentPillar);
 
             // 6m gap + 8m drop -> Slam-Bounce Basin (landable at both 10 m/s and 32 m/s!)
             AddBox("S1_SlamBasin", -9f, 9f, 119.5f, 122f, 80f, 118f, false, RouteSurfaceStyle.StoneDeck);
@@ -172,9 +172,9 @@ namespace JungleMomentum.Editor
             // =========================================================================
             AddRamp("S5_ViaductChute1", -7.5f, 7.5f, 888f, 940f, 26f, 43f, RampRiseDir.NegZ, RouteSurfaceStyle.GoldChute);
             AddBox("S5_LintelDeck", -7.5f, 7.5f, 23.5f, 26f, 940f, 968f, false, RouteSurfaceStyle.StoneDeck);
-            AddBox("S5_LowLintelBeam", -7.5f, 7.5f, 27.35f, 30.8f, 948f, 951f, false, RouteSurfaceStyle.TempleLintel);
-            AddBox("S5_LintelPillarL", -9.2f, -7.5f, 23.5f, 31.5f, 948f, 951f, false, RouteSurfaceStyle.AccentPillar);
-            AddBox("S5_LintelPillarR", 7.5f, 9.2f, 23.5f, 31.5f, 948f, 951f, false, RouteSurfaceStyle.AccentPillar);
+            AddBox("S5_LowLintelBeam", -7.5f, 7.5f, 30.0f, 32.5f, 948f, 951f, false, RouteSurfaceStyle.TempleLintel);
+            AddBox("S5_LintelPillarL", -9.2f, -7.5f, 23.5f, 33.0f, 948f, 951f, false, RouteSurfaceStyle.AccentPillar);
+            AddBox("S5_LintelPillarR", 7.5f, 9.2f, 23.5f, 33.0f, 948f, 951f, false, RouteSurfaceStyle.AccentPillar);
 
             AddPole("S5_ViaductPole1", 0f, 26f, 972f, 15f);
             AddBox("S5_ViaductIsland", -7.5f, 7.5f, 22.5f, 25f, 984f, 1012f, false, RouteSurfaceStyle.StoneDeck);

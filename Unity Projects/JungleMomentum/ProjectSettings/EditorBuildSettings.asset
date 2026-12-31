@@ -9,6 +9,9 @@ EditorBuildSettings:
     path: Assets/_JungleMomentum/Scenes/JungleHub.unity
     guid: f4c6f9f5198a21942909373672cee352
   - enabled: 1
+    path: Assets/_JungleMomentum/Scenes/Route_Solana_ConventCliffs.unity
+    guid: 80bc9c5fbd9134547bb174c51461a38f
+  - enabled: 1
     path: Assets/_JungleMomentum/Scenes/Route_Solana_TempleChutes.unity
     guid: 70dc11db9b2d4bb4fbe621dda11321d0
   - enabled: 1

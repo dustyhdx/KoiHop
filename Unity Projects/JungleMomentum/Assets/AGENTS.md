@@ -170,3 +170,16 @@ prevVelocity = state.Velocity;
 - **Required `[CliCommand]` Verification Scripts (in `Assets/_JungleMomentum/Scripts/Editor/`):**
   1. `[CliCommand("verify-physics")]`: Runs identical input sequences through unmodified `1.0`-mass/zero-feedback `KinetaPhysics` vs. reference expectations, plus verifies default flat jump peaks (`~1.2 m` Vexa to `~1.6 m` Lumi) and zero self-accelerating spring drift.
   2. `[CliCommand("verify-routes")]`: Simulates required gaps and rises for each route's character using the real physics + Dual-Mass step function to guarantee 100% completability.
+
+---
+
+## 8. Environment Art Direction (Zero Character Color-Coding)
+All world environments—both **JungleHub** and every playable route—must look like cohesive, grounded, handcrafted anime landscapes (think *Genshin Impact* Mondstadt / Cider Lake: interconnected mountain ranges, lush sunlit grassy valleys, terraced cliffs, winding rivers/bays, dense foliage groves, weathered stone masonry, and warm golden-hour lighting).
+
+### Strictly Banned ("AI-Slop" Visual Clutter)
+- **Zero character color-coded neon accents in the world:** NEVER place yellow, cyan, magenta, or lime glowing floor edges, road stripes, portal U-bars, glowing roof blocks, neon banners, floating diamonds/crystals, or giant empty rectangular doorway/start frames on terrain, trails, ruins, or courtyards. Character accent colors belong exclusively in crisp 2D UI (HUD / Smartphone / Wipeout graphic layer), NEVER painted as neon trim onto natural rock, grass, or stone architecture.
+- **Zero gamey Hub billboards, shrines, or T-posing NPCs:** Delete and never re-add the Romance Chronicle stone kiosk, 4 glowing Shrine Gates, neon banners, floating relic altars/diamonds, or T-posing shrine NPCs in `JungleHub.unity`. The **TAB Smartphone** is the sole launchpad for routes, character profiles, Date replays, and settings.
+- **Zero giant flat untextured grey cubes or stretched rock spikes:** Never build distant skylines out of primitive grey cubes, and never stretch a single rock mesh vertically into skinny needles. Compose layered horizons from sculpted Unity Terrain plus broad, grounded `ImportedURP` mountain massifs and cliff clusters.
+- **Zero hot-pink or neon Speed Poles:** All Speed Poles across every scene must use dark weathered bronze/iron shafts anchored in carved stone bases with understated warm brushed-brass rings (`URP_Prop_SpeedPole_Bronze`).
+- **Zero floating skyways:** Every playable route segment must rest solidly on sculpted terrain, be carved into a natural cliffside, or be supported by grounded stone arches/bridges anchored into both banks.
+- **Zero empty flat ocean horizons:** Wrap playable valleys with 360° rolling hills and layered mountain silhouettes receding into soft atmospheric mist.

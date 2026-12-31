@@ -33,6 +33,7 @@ namespace JungleMomentum.Physics
         public float MinZ;
         public float MaxZ;
         public bool WallRunnable;
+        public float YawDeg;
     }
 
     [Serializable]
@@ -46,6 +47,8 @@ namespace JungleMomentum.Physics
         public float BaseY;
         public float TopY;
         public RampRiseDir RiseDir;
+        public float YawDeg;
+        public float BankAngleDeg;
     }
 
     [Serializable]
@@ -443,42 +446,113 @@ namespace JungleMomentum.Physics
             vel.z += wishDirZ * accelSpeed;
         }
 
-        public static RampSample EvaluateRampSurface(in ArenaRamp r, float x, float z)
+        public static void WorldToLocalXZ(
+            float wx,
+            float wz,
+            float cx,
+            float cz,
+            float cosY,
+            float sinY,
+            out float lx,
+            out float lz)
+        {
+            float dx = wx - cx;
+            float dz = wz - cz;
+            lx = dx * cosY - dz * sinY;
+            lz = dx * sinY + dz * cosY;
+        }
+
+        public static void LocalDirToWorldXZ(
+            float lx,
+            float lz,
+            float cosY,
+            float sinY,
+            out float wx,
+            out float wz)
+        {
+            wx = lx * cosY + lz * sinY;
+            wz = -lx * sinY + lz * cosY;
+        }
+
+        private static RampSample EvaluateRampSurfaceLocal(
+            in ArenaRamp r,
+            float lx,
+            float lz,
+            float hx,
+            float hz,
+            float cosY,
+            float sinY)
         {
             float t;
             float run;
-            float downX = 0f;
-            float downZ = 0f;
+            float localDownX = 0f;
+            float localDownZ = 0f;
+            float crossPos;
+            bool crossIsX;
 
             switch (r.RiseDir)
             {
                 case RampRiseDir.PosX:
-                    run = Mathf.Max(0.0001f, r.MaxX - r.MinX);
-                    t = (x - r.MinX) / run;
-                    downX = -1f;
+                    run = Mathf.Max(0.0001f, hx * 2f);
+                    t = (lx + hx) / run;
+                    localDownX = -1f;
+                    crossPos = lz;
+                    crossIsX = false;
                     break;
                 case RampRiseDir.NegX:
-                    run = Mathf.Max(0.0001f, r.MaxX - r.MinX);
-                    t = (r.MaxX - x) / run;
-                    downX = 1f;
+                    run = Mathf.Max(0.0001f, hx * 2f);
+                    t = (hx - lx) / run;
+                    localDownX = 1f;
+                    crossPos = lz;
+                    crossIsX = false;
                     break;
                 case RampRiseDir.PosZ:
-                    run = Mathf.Max(0.0001f, r.MaxZ - r.MinZ);
-                    t = (z - r.MinZ) / run;
-                    downZ = -1f;
+                    run = Mathf.Max(0.0001f, hz * 2f);
+                    t = (lz + hz) / run;
+                    localDownZ = -1f;
+                    crossPos = lx;
+                    crossIsX = true;
                     break;
                 default: // NegZ
-                    run = Mathf.Max(0.0001f, r.MaxZ - r.MinZ);
-                    t = (r.MaxZ - z) / run;
-                    downZ = 1f;
+                    run = Mathf.Max(0.0001f, hz * 2f);
+                    t = (hz - lz) / run;
+                    localDownZ = 1f;
+                    crossPos = lx;
+                    crossIsX = true;
                     break;
             }
 
             t = Mathf.Clamp01(t);
             float rise = r.TopY - r.BaseY;
-            float y = r.BaseY + t * rise;
-            float slopeSin = rise / Mathf.Sqrt(run * run + rise * rise);
+            float bankTan = Mathf.Abs(r.BankAngleDeg) > 0.001f ? Mathf.Tan(r.BankAngleDeg * Mathf.Deg2Rad) : 0f;
+            float y = r.BaseY + t * rise + crossPos * bankTan;
 
+            float gradX = localDownX * (rise / run);
+            float gradZ = localDownZ * (rise / run);
+            if (bankTan != 0f)
+            {
+                if (crossIsX) gradX -= bankTan;
+                else gradZ -= bankTan;
+            }
+
+            float gradMag = Mathf.Sqrt(gradX * gradX + gradZ * gradZ);
+            float finalLocalDownX;
+            float finalLocalDownZ;
+            float slopeSin;
+            if (gradMag > 1e-5f)
+            {
+                finalLocalDownX = gradX / gradMag;
+                finalLocalDownZ = gradZ / gradMag;
+                slopeSin = gradMag / Mathf.Sqrt(1f + gradMag * gradMag);
+            }
+            else
+            {
+                finalLocalDownX = localDownX;
+                finalLocalDownZ = localDownZ;
+                slopeSin = rise / Mathf.Sqrt(run * run + rise * rise);
+            }
+
+            LocalDirToWorldXZ(finalLocalDownX, finalLocalDownZ, cosY, sinY, out float downX, out float downZ);
             return new RampSample
             {
                 Y = y,
@@ -486,6 +560,64 @@ namespace JungleMomentum.Physics
                 DownZ = downZ,
                 SlopeSin = slopeSin
             };
+        }
+
+        public static RampSample EvaluateRampSurface(in ArenaRamp r, float x, float z)
+        {
+            if (Mathf.Abs(r.YawDeg) < 0.001f && Mathf.Abs(r.BankAngleDeg) < 0.001f)
+            {
+                float t;
+                float run;
+                float downX = 0f;
+                float downZ = 0f;
+
+                switch (r.RiseDir)
+                {
+                    case RampRiseDir.PosX:
+                        run = Mathf.Max(0.0001f, r.MaxX - r.MinX);
+                        t = (x - r.MinX) / run;
+                        downX = -1f;
+                        break;
+                    case RampRiseDir.NegX:
+                        run = Mathf.Max(0.0001f, r.MaxX - r.MinX);
+                        t = (r.MaxX - x) / run;
+                        downX = 1f;
+                        break;
+                    case RampRiseDir.PosZ:
+                        run = Mathf.Max(0.0001f, r.MaxZ - r.MinZ);
+                        t = (z - r.MinZ) / run;
+                        downZ = -1f;
+                        break;
+                    default: // NegZ
+                        run = Mathf.Max(0.0001f, r.MaxZ - r.MinZ);
+                        t = (r.MaxZ - z) / run;
+                        downZ = 1f;
+                        break;
+                }
+
+                t = Mathf.Clamp01(t);
+                float rise = r.TopY - r.BaseY;
+                float y = r.BaseY + t * rise;
+                float slopeSin = rise / Mathf.Sqrt(run * run + rise * rise);
+
+                return new RampSample
+                {
+                    Y = y,
+                    DownX = downX,
+                    DownZ = downZ,
+                    SlopeSin = slopeSin
+                };
+            }
+
+            float cx = 0.5f * (r.MinX + r.MaxX);
+            float cz = 0.5f * (r.MinZ + r.MaxZ);
+            float hx = Mathf.Max(0.0001f, 0.5f * (r.MaxX - r.MinX));
+            float hz = Mathf.Max(0.0001f, 0.5f * (r.MaxZ - r.MinZ));
+            float rad = r.YawDeg * Mathf.Deg2Rad;
+            float cosY = Mathf.Cos(rad);
+            float sinY = Mathf.Sin(rad);
+            WorldToLocalXZ(x, z, cx, cz, cosY, sinY, out float lx, out float lz);
+            return EvaluateRampSurfaceLocal(in r, lx, lz, hx, hz, cosY, sinY);
         }
 
         public static bool SampleRampAt(float x, float z, List<ArenaRamp> ramps, out RampSample best)
@@ -497,8 +629,25 @@ namespace JungleMomentum.Physics
             for (int i = 0; i < ramps.Count; i++)
             {
                 ArenaRamp r = ramps[i];
-                if (x < r.MinX || x > r.MaxX || z < r.MinZ || z > r.MaxZ) continue;
-                RampSample surf = EvaluateRampSurface(in r, x, z);
+                RampSample surf;
+                if (Mathf.Abs(r.YawDeg) < 0.001f)
+                {
+                    if (x < r.MinX || x > r.MaxX || z < r.MinZ || z > r.MaxZ) continue;
+                    surf = EvaluateRampSurface(in r, x, z);
+                }
+                else
+                {
+                    float cx = 0.5f * (r.MinX + r.MaxX);
+                    float cz = 0.5f * (r.MinZ + r.MaxZ);
+                    float hx = Mathf.Max(0.0001f, 0.5f * (r.MaxX - r.MinX));
+                    float hz = Mathf.Max(0.0001f, 0.5f * (r.MaxZ - r.MinZ));
+                    float rad = r.YawDeg * Mathf.Deg2Rad;
+                    float cosY = Mathf.Cos(rad);
+                    float sinY = Mathf.Sin(rad);
+                    WorldToLocalXZ(x, z, cx, cz, cosY, sinY, out float lx, out float lz);
+                    if (lx < -hx || lx > hx || lz < -hz || lz > hz) continue;
+                    surf = EvaluateRampSurfaceLocal(in r, lx, lz, hx, hz, cosY, sinY);
+                }
                 if (!found || surf.Y > best.Y)
                 {
                     best = surf;
@@ -524,12 +673,34 @@ namespace JungleMomentum.Physics
             for (int i = 0; i < ramps.Count; i++)
             {
                 ArenaRamp r = ramps[i];
-                if (x + radius <= r.MinX || x - radius >= r.MaxX || z + radius <= r.MinZ || z - radius >= r.MaxZ)
-                    continue;
+                RampSample surf;
+                if (Mathf.Abs(r.YawDeg) < 0.001f)
+                {
+                    if (x + radius <= r.MinX || x - radius >= r.MaxX || z + radius <= r.MinZ || z - radius >= r.MaxZ)
+                        continue;
 
-                float clampedX = Mathf.Clamp(x, r.MinX, r.MaxX);
-                float clampedZ = Mathf.Clamp(z, r.MinZ, r.MaxZ);
-                RampSample surf = EvaluateRampSurface(in r, clampedX, clampedZ);
+                    float clampedX = Mathf.Clamp(x, r.MinX, r.MaxX);
+                    float clampedZ = Mathf.Clamp(z, r.MinZ, r.MaxZ);
+                    surf = EvaluateRampSurface(in r, clampedX, clampedZ);
+                }
+                else
+                {
+                    float cx = 0.5f * (r.MinX + r.MaxX);
+                    float cz = 0.5f * (r.MinZ + r.MaxZ);
+                    float hx = Mathf.Max(0.0001f, 0.5f * (r.MaxX - r.MinX));
+                    float hz = Mathf.Max(0.0001f, 0.5f * (r.MaxZ - r.MinZ));
+                    float rad = r.YawDeg * Mathf.Deg2Rad;
+                    float cosY = Mathf.Cos(rad);
+                    float sinY = Mathf.Sin(rad);
+                    WorldToLocalXZ(x, z, cx, cz, cosY, sinY, out float lx, out float lz);
+                    if (lx + radius <= -hx || lx - radius >= hx || lz + radius <= -hz || lz - radius >= hz)
+                        continue;
+
+                    float clampedLx = Mathf.Clamp(lx, -hx, hx);
+                    float clampedLz = Mathf.Clamp(lz, -hz, hz);
+                    surf = EvaluateRampSurfaceLocal(in r, clampedLx, clampedLz, hx, hz, cosY, sinY);
+                }
+
                 if (footY < surf.Y - climbMargin) continue;
 
                 if (!found || surf.Y > best.Y)
@@ -549,11 +720,24 @@ namespace JungleMomentum.Physics
             for (int i = 0; i < boxes.Count; i++)
             {
                 ArenaBox b = boxes[i];
-                if (pos.x + r > b.MinX && pos.x - r < b.MaxX && pos.z + r > b.MinZ && pos.z - r < b.MaxZ)
+                bool insideXZ;
+                if (Mathf.Abs(b.YawDeg) < 0.001f)
                 {
-                    if (b.MinY >= pos.y + 0.5f && b.MinY < headY)
-                        return false;
+                    insideXZ = pos.x + r > b.MinX && pos.x - r < b.MaxX && pos.z + r > b.MinZ && pos.z - r < b.MaxZ;
                 }
+                else
+                {
+                    float cx = 0.5f * (b.MinX + b.MaxX);
+                    float cz = 0.5f * (b.MinZ + b.MaxZ);
+                    float hx = 0.5f * (b.MaxX - b.MinX);
+                    float hz = 0.5f * (b.MaxZ - b.MinZ);
+                    float rad = b.YawDeg * Mathf.Deg2Rad;
+                    WorldToLocalXZ(pos.x, pos.z, cx, cz, Mathf.Cos(rad), Mathf.Sin(rad), out float lx, out float lz);
+                    insideXZ = lx + r > -hx && lx - r < hx && lz + r > -hz && lz - r < hz;
+                }
+
+                if (insideXZ && b.MinY >= pos.y + 0.5f && b.MinY < headY)
+                    return false;
             }
             return true;
         }
@@ -590,18 +774,50 @@ namespace JungleMomentum.Physics
                     ArenaBox b = arena.Boxes[i];
                     if (!b.WallRunnable) continue;
                     if (probeY < b.MinY + 0.2f || probeY > b.MaxY - 0.1f) continue;
-                    if (px >= b.MinX && px <= b.MaxX && pz >= b.MinZ && pz <= b.MaxZ)
+
+                    if (Mathf.Abs(b.YawDeg) < 0.001f)
                     {
-                        float dxMin = Mathf.Abs(pos.x - b.MinX);
-                        float dxMax = Mathf.Abs(pos.x - b.MaxX);
-                        float dzMin = Mathf.Abs(pos.z - b.MinZ);
-                        float dzMax = Mathf.Abs(pos.z - b.MaxZ);
-                        float minD = Mathf.Min(Mathf.Min(dxMin, dxMax), Mathf.Min(dzMin, dzMax));
-                        if (minD == dxMin) normal = new Vector3(-1f, 0f, 0f);
-                        else if (minD == dxMax) normal = new Vector3(1f, 0f, 0f);
-                        else if (minD == dzMin) normal = new Vector3(0f, 0f, -1f);
-                        else normal = new Vector3(0f, 0f, 1f);
-                        return true;
+                        if (px >= b.MinX && px <= b.MaxX && pz >= b.MinZ && pz <= b.MaxZ)
+                        {
+                            float dxMin = Mathf.Abs(pos.x - b.MinX);
+                            float dxMax = Mathf.Abs(pos.x - b.MaxX);
+                            float dzMin = Mathf.Abs(pos.z - b.MinZ);
+                            float dzMax = Mathf.Abs(pos.z - b.MaxZ);
+                            float minD = Mathf.Min(Mathf.Min(dxMin, dxMax), Mathf.Min(dzMin, dzMax));
+                            if (minD == dxMin) normal = new Vector3(-1f, 0f, 0f);
+                            else if (minD == dxMax) normal = new Vector3(1f, 0f, 0f);
+                            else if (minD == dzMin) normal = new Vector3(0f, 0f, -1f);
+                            else normal = new Vector3(0f, 0f, 1f);
+                            return true;
+                        }
+                    }
+                    else
+                    {
+                        float cx = 0.5f * (b.MinX + b.MaxX);
+                        float cz = 0.5f * (b.MinZ + b.MaxZ);
+                        float hx = 0.5f * (b.MaxX - b.MinX);
+                        float hz = 0.5f * (b.MaxZ - b.MinZ);
+                        float rad = b.YawDeg * Mathf.Deg2Rad;
+                        float cosY = Mathf.Cos(rad);
+                        float sinY = Mathf.Sin(rad);
+                        WorldToLocalXZ(px, pz, cx, cz, cosY, sinY, out float plx, out float plz);
+                        if (plx >= -hx && plx <= hx && plz >= -hz && plz <= hz)
+                        {
+                            WorldToLocalXZ(pos.x, pos.z, cx, cz, cosY, sinY, out float lx, out float lz);
+                            float dxMin = Mathf.Abs(lx - (-hx));
+                            float dxMax = Mathf.Abs(lx - hx);
+                            float dzMin = Mathf.Abs(lz - (-hz));
+                            float dzMax = Mathf.Abs(lz - hz);
+                            float minD = Mathf.Min(Mathf.Min(dxMin, dxMax), Mathf.Min(dzMin, dzMax));
+                            float nlx = 0f, nlz = 0f;
+                            if (minD == dxMin) nlx = -1f;
+                            else if (minD == dxMax) nlx = 1f;
+                            else if (minD == dzMin) nlz = -1f;
+                            else nlz = 1f;
+                            LocalDirToWorldXZ(nlx, nlz, cosY, sinY, out float nwx, out float nwz);
+                            normal = new Vector3(nwx, 0f, nwz);
+                            return true;
+                        }
                     }
                 }
             }
@@ -1328,14 +1544,139 @@ namespace JungleMomentum.Physics
                     float cx = state.Position.x + leanOffX;
                     float cz = state.Position.z + leanOffZ;
 
-                    float closestX = Mathf.Clamp(cx, b.MinX, b.MaxX);
-                    float closestZ = Mathf.Clamp(cz, b.MinZ, b.MaxZ);
-                    float dx = cx - closestX;
-                    float dz = cz - closestZ;
-                    float distSq = dx * dx + dz * dz;
-
-                    if (distSq < r * r)
+                    if (Mathf.Abs(b.YawDeg) < 0.001f)
                     {
+                        float closestX = Mathf.Clamp(cx, b.MinX, b.MaxX);
+                        float closestZ = Mathf.Clamp(cz, b.MinZ, b.MaxZ);
+                        float dx = cx - closestX;
+                        float dz = cz - closestZ;
+                        float distSq = dx * dx + dz * dz;
+
+                        if (distSq < r * r)
+                        {
+                            if (distSq > 1e-8f)
+                            {
+                                float dist = Mathf.Sqrt(distSq);
+                                float pen = r - dist;
+                                float nx = dx / dist;
+                                float nz = dz / dist;
+                                state.Position.x += nx * pen;
+                                state.Position.z += nz * pen;
+                                float vn = state.Velocity.x * nx + state.Velocity.z * nz;
+                                if (vn < 0f)
+                                {
+                                    state.Velocity.x -= nx * vn;
+                                    state.Velocity.z -= nz * vn;
+                                }
+                            }
+                            else
+                            {
+                                float penLeft = Mathf.Abs(cx - b.MinX) + r;
+                                float penRight = Mathf.Abs(b.MaxX - cx) + r;
+                                float penFront = Mathf.Abs(cz - b.MinZ) + r;
+                                float penBack = Mathf.Abs(b.MaxZ - cz) + r;
+                                float minPen = Mathf.Min(Mathf.Min(penLeft, penRight), Mathf.Min(penFront, penBack));
+                                if (minPen == penLeft)
+                                {
+                                    state.Position.x = b.MinX - r - leanOffX;
+                                    if (state.Velocity.x > 0f) state.Velocity.x = 0f;
+                                }
+                                else if (minPen == penRight)
+                                {
+                                    state.Position.x = b.MaxX + r - leanOffX;
+                                    if (state.Velocity.x < 0f) state.Velocity.x = 0f;
+                                }
+                                else if (minPen == penFront)
+                                {
+                                    state.Position.z = b.MinZ - r - leanOffZ;
+                                    if (state.Velocity.z > 0f) state.Velocity.z = 0f;
+                                }
+                                else
+                                {
+                                    state.Position.z = b.MaxZ + r - leanOffZ;
+                                    if (state.Velocity.z < 0f) state.Velocity.z = 0f;
+                                }
+                            }
+                        }
+                    }
+                    else
+                    {
+                        float bcx = 0.5f * (b.MinX + b.MaxX);
+                        float bcz = 0.5f * (b.MinZ + b.MaxZ);
+                        float hx = 0.5f * (b.MaxX - b.MinX);
+                        float hz = 0.5f * (b.MaxZ - b.MinZ);
+                        float rad = b.YawDeg * Mathf.Deg2Rad;
+                        float cosY = Mathf.Cos(rad);
+                        float sinY = Mathf.Sin(rad);
+                        WorldToLocalXZ(cx, cz, bcx, bcz, cosY, sinY, out float lx, out float lz);
+
+                        float closestLx = Mathf.Clamp(lx, -hx, hx);
+                        float closestLz = Mathf.Clamp(lz, -hz, hz);
+                        float dx = lx - closestLx;
+                        float dz = lz - closestLz;
+                        float distSq = dx * dx + dz * dz;
+
+                        if (distSq < r * r)
+                        {
+                            float nlx, nlz, pen;
+                            if (distSq > 1e-8f)
+                            {
+                                float dist = Mathf.Sqrt(distSq);
+                                pen = r - dist;
+                                nlx = dx / dist;
+                                nlz = dz / dist;
+                            }
+                            else
+                            {
+                                float penLeft = Mathf.Abs(lx - (-hx)) + r;
+                                float penRight = Mathf.Abs(hx - lx) + r;
+                                float penFront = Mathf.Abs(lz - (-hz)) + r;
+                                float penBack = Mathf.Abs(hz - lz) + r;
+                                pen = Mathf.Min(Mathf.Min(penLeft, penRight), Mathf.Min(penFront, penBack));
+                                if (pen == penLeft) { nlx = -1f; nlz = 0f; }
+                                else if (pen == penRight) { nlx = 1f; nlz = 0f; }
+                                else if (pen == penFront) { nlx = 0f; nlz = -1f; }
+                                else { nlx = 0f; nlz = 1f; }
+                            }
+
+                            LocalDirToWorldXZ(nlx, nlz, cosY, sinY, out float nwx, out float nwz);
+                            state.Position.x += nwx * pen;
+                            state.Position.z += nwz * pen;
+                            float vn = state.Velocity.x * nwx + state.Velocity.z * nwz;
+                            if (vn < 0f)
+                            {
+                                state.Velocity.x -= nwx * vn;
+                                state.Velocity.z -= nwz * vn;
+                            }
+                        }
+                    }
+                }
+            }
+
+            float rampStepHeight = Mathf.Max(0.75f, !state.Grounded && state.Velocity.y > -4.0f ? 0.85f : 0.75f);
+            if (arena.Ramps != null)
+            {
+                for (int i = 0; i < arena.Ramps.Count; i++)
+                {
+                    ArenaRamp rmp = arena.Ramps[i];
+                    if (headY <= rmp.BaseY + 0.02f) continue;
+
+                    float cx = state.Position.x + leanOffX;
+                    float cz = state.Position.z + leanOffZ;
+
+                    if (Mathf.Abs(rmp.YawDeg) < 0.001f)
+                    {
+                        float closestX = Mathf.Clamp(cx, rmp.MinX, rmp.MaxX);
+                        float closestZ = Mathf.Clamp(cz, rmp.MinZ, rmp.MaxZ);
+                        float dx = cx - closestX;
+                        float dz = cz - closestZ;
+                        float distSq = dx * dx + dz * dz;
+
+                        if (distSq >= r * r) continue;
+
+                        RampSample contactSurf = EvaluateRampSurface(in rmp, closestX, closestZ);
+                        if (footY >= contactSurf.Y - rampStepHeight) continue;
+
                         if (distSq > 1e-8f)
                         {
                             float dist = Mathf.Sqrt(distSq);
@@ -1353,98 +1694,84 @@ namespace JungleMomentum.Physics
                         }
                         else
                         {
-                            float penLeft = Mathf.Abs(cx - b.MinX) + r;
-                            float penRight = Mathf.Abs(b.MaxX - cx) + r;
-                            float penFront = Mathf.Abs(cz - b.MinZ) + r;
-                            float penBack = Mathf.Abs(b.MaxZ - cz) + r;
+                            float penLeft = Mathf.Abs(cx - rmp.MinX) + r;
+                            float penRight = Mathf.Abs(rmp.MaxX - cx) + r;
+                            float penFront = Mathf.Abs(cz - rmp.MinZ) + r;
+                            float penBack = Mathf.Abs(rmp.MaxZ - cz) + r;
                             float minPen = Mathf.Min(Mathf.Min(penLeft, penRight), Mathf.Min(penFront, penBack));
                             if (minPen == penLeft)
                             {
-                                state.Position.x = b.MinX - r - leanOffX;
+                                state.Position.x = rmp.MinX - r - leanOffX;
                                 if (state.Velocity.x > 0f) state.Velocity.x = 0f;
                             }
                             else if (minPen == penRight)
                             {
-                                state.Position.x = b.MaxX + r - leanOffX;
+                                state.Position.x = rmp.MaxX + r - leanOffX;
                                 if (state.Velocity.x < 0f) state.Velocity.x = 0f;
                             }
                             else if (minPen == penFront)
                             {
-                                state.Position.z = b.MinZ - r - leanOffZ;
+                                state.Position.z = rmp.MinZ - r - leanOffZ;
                                 if (state.Velocity.z > 0f) state.Velocity.z = 0f;
                             }
                             else
                             {
-                                state.Position.z = b.MaxZ + r - leanOffZ;
+                                state.Position.z = rmp.MaxZ + r - leanOffZ;
                                 if (state.Velocity.z < 0f) state.Velocity.z = 0f;
                             }
                         }
                     }
-                }
-            }
-
-            float rampStepHeight = Mathf.Max(0.75f, !state.Grounded && state.Velocity.y > -4.0f ? 0.85f : 0.75f);
-            if (arena.Ramps != null)
-            {
-                for (int i = 0; i < arena.Ramps.Count; i++)
-                {
-                    ArenaRamp rmp = arena.Ramps[i];
-                    if (headY <= rmp.BaseY + 0.02f) continue;
-
-                    float cx = state.Position.x + leanOffX;
-                    float cz = state.Position.z + leanOffZ;
-                    float closestX = Mathf.Clamp(cx, rmp.MinX, rmp.MaxX);
-                    float closestZ = Mathf.Clamp(cz, rmp.MinZ, rmp.MaxZ);
-                    float dx = cx - closestX;
-                    float dz = cz - closestZ;
-                    float distSq = dx * dx + dz * dz;
-
-                    if (distSq >= r * r) continue;
-
-                    RampSample contactSurf = EvaluateRampSurface(in rmp, closestX, closestZ);
-                    if (footY >= contactSurf.Y - rampStepHeight) continue;
-
-                    if (distSq > 1e-8f)
-                    {
-                        float dist = Mathf.Sqrt(distSq);
-                        float pen = r - dist;
-                        float nx = dx / dist;
-                        float nz = dz / dist;
-                        state.Position.x += nx * pen;
-                        state.Position.z += nz * pen;
-                        float vn = state.Velocity.x * nx + state.Velocity.z * nz;
-                        if (vn < 0f)
-                        {
-                            state.Velocity.x -= nx * vn;
-                            state.Velocity.z -= nz * vn;
-                        }
-                    }
                     else
                     {
-                        float penLeft = Mathf.Abs(cx - rmp.MinX) + r;
-                        float penRight = Mathf.Abs(rmp.MaxX - cx) + r;
-                        float penFront = Mathf.Abs(cz - rmp.MinZ) + r;
-                        float penBack = Mathf.Abs(rmp.MaxZ - cz) + r;
-                        float minPen = Mathf.Min(Mathf.Min(penLeft, penRight), Mathf.Min(penFront, penBack));
-                        if (minPen == penLeft)
+                        float rcx = 0.5f * (rmp.MinX + rmp.MaxX);
+                        float rcz = 0.5f * (rmp.MinZ + rmp.MaxZ);
+                        float hx = Mathf.Max(0.0001f, 0.5f * (rmp.MaxX - rmp.MinX));
+                        float hz = Mathf.Max(0.0001f, 0.5f * (rmp.MaxZ - rmp.MinZ));
+                        float rad = rmp.YawDeg * Mathf.Deg2Rad;
+                        float cosY = Mathf.Cos(rad);
+                        float sinY = Mathf.Sin(rad);
+                        WorldToLocalXZ(cx, cz, rcx, rcz, cosY, sinY, out float lx, out float lz);
+
+                        float closestLx = Mathf.Clamp(lx, -hx, hx);
+                        float closestLz = Mathf.Clamp(lz, -hz, hz);
+                        float dx = lx - closestLx;
+                        float dz = lz - closestLz;
+                        float distSq = dx * dx + dz * dz;
+
+                        if (distSq >= r * r) continue;
+
+                        RampSample contactSurf = EvaluateRampSurfaceLocal(in rmp, closestLx, closestLz, hx, hz, cosY, sinY);
+                        if (footY >= contactSurf.Y - rampStepHeight) continue;
+
+                        float nlx, nlz, pen;
+                        if (distSq > 1e-8f)
                         {
-                            state.Position.x = rmp.MinX - r - leanOffX;
-                            if (state.Velocity.x > 0f) state.Velocity.x = 0f;
-                        }
-                        else if (minPen == penRight)
-                        {
-                            state.Position.x = rmp.MaxX + r - leanOffX;
-                            if (state.Velocity.x < 0f) state.Velocity.x = 0f;
-                        }
-                        else if (minPen == penFront)
-                        {
-                            state.Position.z = rmp.MinZ - r - leanOffZ;
-                            if (state.Velocity.z > 0f) state.Velocity.z = 0f;
+                            float dist = Mathf.Sqrt(distSq);
+                            pen = r - dist;
+                            nlx = dx / dist;
+                            nlz = dz / dist;
                         }
                         else
                         {
-                            state.Position.z = rmp.MaxZ + r - leanOffZ;
-                            if (state.Velocity.z < 0f) state.Velocity.z = 0f;
+                            float penLeft = Mathf.Abs(lx - (-hx)) + r;
+                            float penRight = Mathf.Abs(hx - lx) + r;
+                            float penFront = Mathf.Abs(lz - (-hz)) + r;
+                            float penBack = Mathf.Abs(hz - lz) + r;
+                            pen = Mathf.Min(Mathf.Min(penLeft, penRight), Mathf.Min(penFront, penBack));
+                            if (pen == penLeft) { nlx = -1f; nlz = 0f; }
+                            else if (pen == penRight) { nlx = 1f; nlz = 0f; }
+                            else if (pen == penFront) { nlx = 0f; nlz = -1f; }
+                            else { nlx = 0f; nlz = 1f; }
+                        }
+
+                        LocalDirToWorldXZ(nlx, nlz, cosY, sinY, out float nwx, out float nwz);
+                        state.Position.x += nwx * pen;
+                        state.Position.z += nwz * pen;
+                        float vn = state.Velocity.x * nwx + state.Velocity.z * nwz;
+                        if (vn < 0f)
+                        {
+                            state.Velocity.x -= nwx * vn;
+                            state.Velocity.z -= nwz * vn;
                         }
                     }
                 }
@@ -1484,10 +1811,30 @@ namespace JungleMomentum.Physics
                 for (int i = 0; i < arena.Boxes.Count; i++)
                 {
                     ArenaBox b = arena.Boxes[i];
-                    if (state.Position.x + r > b.MinX &&
-                        state.Position.x - r < b.MaxX &&
-                        state.Position.z + r > b.MinZ &&
-                        state.Position.z - r < b.MaxZ)
+                    bool overlapXZ;
+                    if (Mathf.Abs(b.YawDeg) < 0.001f)
+                    {
+                        overlapXZ = state.Position.x + r > b.MinX &&
+                                    state.Position.x - r < b.MaxX &&
+                                    state.Position.z + r > b.MinZ &&
+                                    state.Position.z - r < b.MaxZ;
+                    }
+                    else
+                    {
+                        float bcx = 0.5f * (b.MinX + b.MaxX);
+                        float bcz = 0.5f * (b.MinZ + b.MaxZ);
+                        float hx = 0.5f * (b.MaxX - b.MinX);
+                        float hz = 0.5f * (b.MaxZ - b.MinZ);
+                        float rad = b.YawDeg * Mathf.Deg2Rad;
+                        WorldToLocalXZ(state.Position.x, state.Position.z, bcx, bcz, Mathf.Cos(rad), Mathf.Sin(rad), out float lx, out float lz);
+                        float clx = Mathf.Clamp(lx, -hx, hx);
+                        float clz = Mathf.Clamp(lz, -hz, hz);
+                        float ddx = lx - clx;
+                        float ddz = lz - clz;
+                        overlapXZ = (ddx * ddx + ddz * ddz) < r * r;
+                    }
+
+                    if (overlapXZ)
                     {
                         float mantleMargin = !state.Grounded && state.Velocity.y > -4.0f ? 0.65f : 0.45f;
                         if (state.Position.y >= b.MaxY - mantleMargin && state.Velocity.y <= 0.1f)

@@ -42,7 +42,7 @@ MonoBehaviour:
   Path: ../../FMOD/JungleMomentum/Build/Desktop/VO_JP.bank
   Name: VO_JP
   StudioPath: bank:/VO_JP
-  lastModified: 639342616475256870
+  lastModified: 639342722733426280
   FileSizes:
   - Name: Desktop
     Value: 2339072
@@ -111,7 +111,7 @@ MonoBehaviour:
   StringsBanks:
   - {fileID: -3316850982642840503}
   cacheVersion: 132096
-  cacheTime: 639342616475256870
+  cacheTime: 639342722733426280
   SerializableEventsDict:
   - key: event:/VO/Dialogue
     index: 0

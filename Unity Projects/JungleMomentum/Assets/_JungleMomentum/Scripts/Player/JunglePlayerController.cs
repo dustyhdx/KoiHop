@@ -70,6 +70,7 @@ namespace JungleMomentum.Player
         private bool _isPaused;
         private bool _controlLocked;
         private int _profileIndex;
+        private CharacterPhysicsProfile _stagedDateProfile;
 
         // Edge-triggered inputs captured in Update() and consumed on the next 120 Hz FixedUpdate()
         private bool _pendingJumpPress;
@@ -85,6 +86,7 @@ namespace JungleMomentum.Player
         public CharacterPhysicsProfile ActiveProfile => activeProfile;
         public CharacterVisualRigBase ActiveVisualRig => visualRig;
         public VrmCharacterRig ActiveVrmRig => visualRig as VrmCharacterRig;
+        public CharacterCastRigManager CastRigManager => castRigManager;
         public bool IsFirstPerson => _isFirstPerson;
         public bool IsPaused => _isPaused;
         public bool IsControlLocked => _controlLocked;
@@ -145,6 +147,8 @@ namespace JungleMomentum.Player
             if (mainCamera == null)
                 mainCamera = Camera.main;
 
+            EnsureCameraRigReferences();
+
             if (activeProfile == null && availableProfiles != null && availableProfiles.Length > 0)
                 activeProfile = availableProfiles[0];
 
@@ -176,6 +180,45 @@ namespace JungleMomentum.Player
             mouseSensitivity = SaveDataManager.GetMouseSensitivity();
             _dynamicCameraRollEnabled = SaveDataManager.GetDynamicCameraRollEnabled();
             UpdateCameraLenses();
+        }
+
+        private void EnsureCameraRigReferences()
+        {
+            if (mainCamera == null)
+                mainCamera = Camera.main;
+
+            if (cameraPivot == null)
+                cameraPivot = transform.Find("CameraPivot");
+
+            if (firstPersonAnchor == null)
+                firstPersonAnchor = transform.Find("FirstPersonAnchor");
+
+            if (thirdPersonCamera == null || firstPersonCamera == null)
+            {
+                foreach (CinemachineCamera cm in FindObjectsByType<CinemachineCamera>(FindObjectsInactive.Include))
+                {
+                    if (cm == null) continue;
+                    if (thirdPersonCamera == null && cm.name.IndexOf("ThirdPerson", StringComparison.OrdinalIgnoreCase) >= 0)
+                        thirdPersonCamera = cm;
+                    else if (firstPersonCamera == null && cm.name.IndexOf("FirstPerson", StringComparison.OrdinalIgnoreCase) >= 0)
+                        firstPersonCamera = cm;
+                }
+            }
+
+            if (thirdPersonCamera != null && cameraPivot != null)
+            {
+                if (thirdPersonCamera.Follow == null)
+                    thirdPersonCamera.Follow = cameraPivot;
+                if (thirdPersonCamera.LookAt == cameraPivot)
+                    thirdPersonCamera.LookAt = null;
+            }
+
+            if (firstPersonCamera != null && firstPersonAnchor != null)
+            {
+                if (firstPersonCamera.Follow == null)
+                    firstPersonCamera.Follow = firstPersonAnchor;
+                firstPersonCamera.LookAt = null;
+            }
         }
 
         private void ConfigureCinemachineDefaults()
@@ -256,6 +299,7 @@ namespace JungleMomentum.Player
         public void SelectProfile(CharacterPhysicsProfile profile)
         {
             if (profile == null) return;
+            _stagedDateProfile = null;
             activeProfile = profile;
             SyncProfileIndex();
             _cachedModifiers = activeProfile.ComputeModifiers();
@@ -283,6 +327,40 @@ namespace JungleMomentum.Player
             VrmCharacterRig switched = castRigManager.ActivateForProfile(activeProfile, targetBodyYaw, _isFirstPerson);
             if (switched != null)
                 visualRig = switched;
+        }
+
+        /// <summary>
+        /// Stages the specified heroine's VRM rig cleanly (deactivating any other active cast rig)
+        /// for Date Scene handoff without leaving ghost models behind.
+        /// </summary>
+        public VrmCharacterRig StageHeroineRig(string characterId)
+        {
+            if (castRigManager == null)
+                return visualRig as VrmCharacterRig;
+
+            float targetBodyYaw = visualRig != null ? visualRig.CurrentModelYawDeg : (_yawRad * Mathf.Rad2Deg);
+            VrmCharacterRig staged = castRigManager.ActivateByCharacterId(characterId, targetBodyYaw, false, out CharacterPhysicsProfile matchedProfile);
+            if (staged != null)
+            {
+                visualRig = staged;
+                _stagedDateProfile = matchedProfile;
+            }
+            return staged;
+        }
+
+        /// <summary>
+        /// Restores the active gameplay profile's VRM rig cleanly after a Date Scene if a different heroine was staged.
+        /// </summary>
+        public void RestoreActiveProfileRig()
+        {
+            _stagedDateProfile = null;
+            float targetBodyYaw = visualRig != null ? visualRig.CurrentModelYawDeg : (_yawRad * Mathf.Rad2Deg);
+            ActivateCastRigForCurrentProfile(targetBodyYaw);
+            if (visualRig != null && activeProfile != null)
+            {
+                visualRig.ApplyProfile(activeProfile, targetBodyYaw);
+                visualRig.SetFirstPersonHeadHidden(_isFirstPerson);
+            }
         }
 
         public void SelectProfileByIndex(int index)
@@ -420,10 +498,11 @@ namespace JungleMomentum.Player
 
             if (visualRig != null)
             {
+                CharacterPhysicsProfile rigProfile = _stagedDateProfile != null ? _stagedDateProfile : activeProfile;
                 visualRig.UpdateRig(
                     in _state,
                     _dualMass,
-                    activeProfile,
+                    rigProfile,
                     _cachedModifiers.ModelTurnRateRadPerSec,
                     _isFirstPerson,
                     Time.deltaTime);
@@ -594,6 +673,7 @@ namespace JungleMomentum.Player
 
         private void ApplyCameraMode(bool firstPerson)
         {
+            EnsureCameraRigReferences();
             _isFirstPerson = firstPerson;
             if (thirdPersonCamera != null)
                 thirdPersonCamera.Priority = firstPerson ? 10 : 20;
@@ -612,7 +692,7 @@ namespace JungleMomentum.Player
             if (visualRig != null)
                 visualRig.SetFirstPersonHeadHidden(firstPerson);
 
-            UpdateCameraLenses();
+            UpdateCameraRig();
         }
 
         private void UpdateCameraRig()
@@ -675,7 +755,8 @@ namespace JungleMomentum.Player
                 cameraPivot.rotation = _tpSmoothedPivotRot * vibRot;
             }
 
-            // 2. Original First-Person Anchor (raw unsmoothed mouse look + clamped Dual-Mass inertia sway + forward clearance)
+            // 2. Forehead-Anchored First-Person Anchor (re-bound live to active heroine's head height on 4-heroine swap,
+            //    raw unsmoothed mouse look + clamped Dual-Mass inertia sway + forward clearance)
             //    Gracefully suppress shake/roll in First-Person when Dynamic Camera Motion is off for comfort.
             if (firstPersonAnchor != null)
             {
@@ -686,7 +767,15 @@ namespace JungleMomentum.Player
                 Vector3 forwardClearance = fwdHoriz * 0.20f;
                 float fpVibScale = _dynamicCameraRollEnabled ? 0.35f : 0f;
 
-                firstPersonAnchor.position = transform.position + new Vector3(0f, _state.EyeHeight, 0f) + leanWorldOffset + forwardClearance + clampedSway + vibWorldOffset * fpVibScale;
+                float anchorY = transform.position.y + _state.EyeHeight;
+                if (visualRig != null && visualRig.TryGetFirstPersonEyeAnchor(out Vector3 fpForeheadPos, out _, out _))
+                {
+                    float relY = fpForeheadPos.y - transform.position.y;
+                    if (relY >= 0.45f && relY <= 2.15f)
+                        anchorY = fpForeheadPos.y;
+                }
+
+                firstPersonAnchor.position = new Vector3(transform.position.x, anchorY, transform.position.z) + leanWorldOffset + forwardClearance + clampedSway + vibWorldOffset * fpVibScale;
                 firstPersonAnchor.rotation = targetLookRot * (_dynamicCameraRollEnabled ? Quaternion.Slerp(Quaternion.identity, vibRot, 0.35f) : Quaternion.identity);
             }
 

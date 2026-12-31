@@ -1131,6 +1131,7 @@ GameObject:
   m_Component:
   - component: {fileID: 26364256}
   - component: {fileID: 26364257}
+  - component: {fileID: 26364258}
   m_Layer: 0
   m_Name: FinishLight_Center
   m_TagString: Untagged
@@ -1218,6 +1219,35 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!114 &26364258
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 26364255}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &29154871
 GameObject:
   m_ObjectHideFlags: 0
@@ -10790,7 +10820,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4293186763
   m_fontColor: {r: 0.79607844, g: 0.83137256, b: 0.89411765, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -10803,12 +10833,12 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 42
+  m_fontSize: 44
   m_fontSizeBase: 42
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -17682,12 +17712,12 @@ MonoBehaviour:
     m_Value: 5
   OutputChannel: 1
   StandbyUpdate: 2
-  m_StreamingVersion: 0
+  m_StreamingVersion: 20241001
   m_LegacyPriority: 0
   Target:
     TrackingTarget: {fileID: 425609847}
     LookAtTarget: {fileID: 0}
-    CustomLookAtTarget: 0
+    CustomLookAtTarget: 1
   Lens:
     FieldOfView: 34
     OrthographicSize: 10
@@ -17742,8 +17772,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 194252745}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: 0, y: 1, z: -0, w: -0}
+  m_LocalPosition: {x: 0, y: 17.55, z: 1295.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -41366,7 +41396,6 @@ GameObject:
   m_Component:
   - component: {fileID: 369535014}
   - component: {fileID: 369535017}
-  - component: {fileID: 369535016}
   - component: {fileID: 369535015}
   m_Layer: 0
   m_Name: V4_LintelPillarL
@@ -41384,8 +41413,8 @@ Transform:
   m_GameObject: {fileID: 369535013}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -8.35, y: 45.5, z: 799.5}
-  m_LocalScale: {x: 1.6999998, y: 8, z: 3}
+  m_LocalPosition: {x: -8.35, y: 46.25, z: 799.5}
+  m_LocalScale: {x: 1.6999998, y: 9.5, z: 3}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1355930183}
@@ -41439,27 +41468,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &369535016
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 369535013}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 1, y: 1, z: 1}
-  m_Center: {x: 0, y: 0, z: 0}
 --- !u!33 &369535017
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -55707,8 +55715,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 425609846}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.4, y: 37.48, z: -6.5}
+  m_LocalRotation: {x: 0, y: 1, z: -0, w: -0}
+  m_LocalPosition: {x: 0, y: 17.55, z: 1295.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -56532,11 +56540,11 @@ Camera:
     y: 0
     width: 1
     height: 1
-  near clip plane: 0.08
-  far clip plane: 4200
+  near clip plane: 0.06
+  far clip plane: 5000
   field of view: 70.5328
   orthographic: 0
-  orthographic size: 5
+  orthographic size: 10
   m_Depth: 0
   m_CullingMask:
     serializedVersion: 2
@@ -56561,7 +56569,7 @@ Transform:
   m_GameObject: {fileID: 446893082}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0.45, y: 138.01999, z: -13.6}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -64161,6 +64169,58 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 516795666}
   m_CullTransparentMesh: 1
+--- !u!1 &517995432
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 517995434}
+  - component: {fileID: 517995433}
+  m_Layer: 0
+  m_Name: Phase5_ZZZGlobalVolume
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &517995433
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 517995432}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
+  m_IsGlobal: 1
+  priority: 10
+  blendDistance: 0
+  weight: 1
+  sharedProfile: {fileID: 11400000, guid: fdf459ac323c4284481191274b146623, type: 2}
+  m_SceneObjectReference:
+    m_OverrideState: 0
+    m_Value: {fileID: 0}
+--- !u!4 &517995434
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 517995432}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &519871753
 GameObject:
   m_ObjectHideFlags: 0
@@ -66122,6 +66182,7 @@ GameObject:
   m_Component:
   - component: {fileID: 556023049}
   - component: {fileID: 556023050}
+  - component: {fileID: 556023051}
   m_Layer: 0
   m_Name: FinishLight_WarmAltar
   m_TagString: Untagged
@@ -66209,6 +66270,35 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!114 &556023051
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 556023048}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &562428306
 GameObject:
   m_ObjectHideFlags: 0
@@ -94596,7 +94686,7 @@ MonoBehaviour:
     m_Value: 20
   OutputChannel: 1
   StandbyUpdate: 2
-  m_StreamingVersion: 0
+  m_StreamingVersion: 20241001
   m_LegacyPriority: 0
   Target:
     TrackingTarget: {fileID: 1439313404}
@@ -94696,7 +94786,7 @@ Transform:
   m_GameObject: {fileID: 836941736}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0.45, y: 138.01999, z: -13.6}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -95300,6 +95390,7 @@ GameObject:
   m_Component:
   - component: {fileID: 857105080}
   - component: {fileID: 857105081}
+  - component: {fileID: 857105082}
   m_Layer: 0
   m_Name: WarmLanternLight
   m_TagString: Untagged
@@ -95387,6 +95478,35 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!114 &857105082
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 857105079}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &861220973
 GameObject:
   m_ObjectHideFlags: 0
@@ -97975,58 +98095,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 919467419}
   m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &920310584
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 920310586}
-  - component: {fileID: 920310585}
-  m_Layer: 0
-  m_Name: Phase5_ZZZGlobalVolume
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &920310585
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 920310584}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
-  m_IsGlobal: 1
-  priority: 10
-  blendDistance: 0
-  weight: 1
-  sharedProfile: {fileID: 11400000, guid: 18f58abfd5b3c0c4ab4ef4a44955e4b5, type: 2}
-  m_SceneObjectReference:
-    m_OverrideState: 0
-    m_Value: {fileID: 0}
---- !u!4 &920310586
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 920310584}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &921474488
 GameObject:
   m_ObjectHideFlags: 0
@@ -102577,7 +102645,7 @@ Canvas:
   m_SortingBucketNormalizedSize: 0
   m_VertexColorAlwaysGammaSpace: 0
   m_UseReflectionProbes: 0
-  m_AdditionalShaderChannelsFlag: 0
+  m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
   m_SortingOrder: 10
@@ -102632,7 +102700,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JungleMomentum.Player.DateSceneController
   player: {fileID: 1908799684}
-  vrmRig: {fileID: 1928355930}
+  vrmRig: {fileID: 1466816009}
   runManager: {fileID: 1355930181}
   cinemachineBrain: {fileID: 446893083}
   dateCamera: {fileID: 194252746}
@@ -102843,7 +102911,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4294113015
   m_fontColor: {r: 0.96862745, g: 0.9647059, b: 0.9490196, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -102856,7 +102924,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -104541,7 +104609,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4291211428
   m_fontColor: {r: 0.6431373, g: 0.6901961, b: 0.7764706, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -104554,7 +104622,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -115165,7 +115233,6 @@ GameObject:
   m_Component:
   - component: {fileID: 1178460238}
   - component: {fileID: 1178460241}
-  - component: {fileID: 1178460240}
   - component: {fileID: 1178460239}
   m_Layer: 0
   m_Name: V4_LintelPillarR
@@ -115183,8 +115250,8 @@ Transform:
   m_GameObject: {fileID: 1178460237}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 8.35, y: 45.5, z: 799.5}
-  m_LocalScale: {x: 1.6999998, y: 8, z: 3}
+  m_LocalPosition: {x: 8.35, y: 46.25, z: 799.5}
+  m_LocalScale: {x: 1.6999998, y: 9.5, z: 3}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1355930183}
@@ -115238,27 +115305,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &1178460240
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1178460237}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 1, y: 1, z: 1}
-  m_Center: {x: 0, y: 0, z: 0}
 --- !u!33 &1178460241
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -130488,7 +130534,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4291211428
   m_fontColor: {r: 0.6431373, g: 0.6901961, b: 0.7764706, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -130501,7 +130547,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -132905,6 +132951,7 @@ MonoBehaviour:
     startGate:
       TriggerCenter: {x: 0, y: 139, z: 0}
       TriggerHalfExtents: {x: 8.5, y: 5, z: 3}
+      TriggerYawDeg: 0
     checkpoints:
     - Index: 0
       Label: CP 1
@@ -132913,6 +132960,7 @@ MonoBehaviour:
       TriggerHalfExtents: {x: 9.5, y: 6.5, z: 5}
       RespawnPosition: {x: 0, y: 112, z: 218}
       RespawnYawDeg: 0
+      TriggerYawDeg: 0
     - Index: 1
       Label: CP 2
       SectionName: "Stage 3 \xB7 Titan Chute & Twin Pillars"
@@ -132920,6 +132968,7 @@ MonoBehaviour:
       TriggerHalfExtents: {x: 9.5, y: 6.5, z: 5}
       RespawnPosition: {x: 0, y: 92, z: 434}
       RespawnYawDeg: 0
+      TriggerYawDeg: 0
     - Index: 2
       Label: CP 3
       SectionName: "Stage 4 \xB7 Sunken Causeway"
@@ -132927,6 +132976,7 @@ MonoBehaviour:
       TriggerHalfExtents: {x: 9.5, y: 6.5, z: 5}
       RespawnPosition: {x: 0, y: 64, z: 658}
       RespawnYawDeg: 0
+      TriggerYawDeg: 0
     - Index: 3
       Label: CP 4
       SectionName: "Stage 5 \xB7 Rift Crossing"
@@ -132934,6 +132984,7 @@ MonoBehaviour:
       TriggerHalfExtents: {x: 9.5, y: 6.5, z: 5}
       RespawnPosition: {x: 0, y: 46, z: 878}
       RespawnYawDeg: 0
+      TriggerYawDeg: 0
     - Index: 4
       Label: CP 5
       SectionName: "Stage 6 \xB7 Sunken Core Plunge"
@@ -132941,9 +132992,11 @@ MonoBehaviour:
       TriggerHalfExtents: {x: 9.5, y: 6.5, z: 5}
       RespawnPosition: {x: 0, y: 28, z: 1078}
       RespawnYawDeg: 0
+      TriggerYawDeg: 0
     finishGate:
       TriggerCenter: {x: 0, y: 21.5, z: 1302}
       TriggerHalfExtents: {x: 12, y: 8, z: 22}
+      TriggerYawDeg: 0
   practiceMode: 0
 --- !u!114 &1355930182
 MonoBehaviour:
@@ -132968,6 +133021,7 @@ MonoBehaviour:
       MinZ: -14
       MaxZ: 0
       WallRunnable: 0
+      YawDeg: 0
     - Id: V1_TakeoffDeck
       MinX: -7.5
       MaxX: 7.5
@@ -132976,6 +133030,7 @@ MonoBehaviour:
       MinZ: 44
       MaxZ: 64
       WallRunnable: 0
+      YawDeg: 0
     - Id: V1_MonolithWallL
       MinX: -6.6
       MaxX: -5
@@ -132984,6 +133039,7 @@ MonoBehaviour:
       MinZ: 64
       MaxZ: 114
       WallRunnable: 1
+      YawDeg: 0
     - Id: V1_MonolithWallR
       MinX: 5
       MaxX: 6.6
@@ -132992,6 +133048,7 @@ MonoBehaviour:
       MinZ: 64
       MaxZ: 114
       WallRunnable: 1
+      YawDeg: 0
     - Id: V1_MidStone
       MinX: -4.8
       MaxX: 4.8
@@ -133000,6 +133057,7 @@ MonoBehaviour:
       MinZ: 78
       MaxZ: 98
       WallRunnable: 0
+      YawDeg: 0
     - Id: V1_BridgeDeck
       MinX: -8
       MaxX: 8
@@ -133008,6 +133066,7 @@ MonoBehaviour:
       MinZ: 112
       MaxZ: 140
       WallRunnable: 0
+      YawDeg: 0
     - Id: V1_LaunchLip
       MinX: -7.5
       MaxX: 7.5
@@ -133016,6 +133075,7 @@ MonoBehaviour:
       MinZ: 178
       MaxZ: 192
       WallRunnable: 0
+      YawDeg: 0
     - Id: V1_CP1Deck
       MinX: -8.5
       MaxX: 8.5
@@ -133024,6 +133084,7 @@ MonoBehaviour:
       MinZ: 208
       MaxZ: 234
       WallRunnable: 0
+      YawDeg: 0
     - Id: V2_DropBasin
       MinX: -9
       MaxX: 9
@@ -133032,6 +133093,7 @@ MonoBehaviour:
       MinZ: 240
       MaxZ: 276
       WallRunnable: 0
+      YawDeg: 0
     - Id: V2_VaultDeck
       MinX: -8.5
       MaxX: 8.5
@@ -133040,6 +133102,7 @@ MonoBehaviour:
       MinZ: 276
       MaxZ: 300
       WallRunnable: 0
+      YawDeg: 0
     - Id: V2_KickWallL1
       MinX: -6.4
       MaxX: -4.8
@@ -133048,6 +133111,7 @@ MonoBehaviour:
       MinZ: 300
       MaxZ: 340
       WallRunnable: 1
+      YawDeg: 0
     - Id: V2_KickWallR1
       MinX: 4.8
       MaxX: 6.4
@@ -133056,6 +133120,7 @@ MonoBehaviour:
       MinZ: 316
       MaxZ: 358
       WallRunnable: 1
+      YawDeg: 0
     - Id: V2_MidMonolith1
       MinX: -4.8
       MaxX: 4.8
@@ -133064,6 +133129,7 @@ MonoBehaviour:
       MinZ: 316
       MaxZ: 338
       WallRunnable: 0
+      YawDeg: 0
     - Id: V2_RunwayDeck
       MinX: -8
       MaxX: 8
@@ -133072,6 +133138,7 @@ MonoBehaviour:
       MinZ: 354
       MaxZ: 380
       WallRunnable: 0
+      YawDeg: 0
     - Id: V2_CP2Deck
       MinX: -8.5
       MaxX: 8.5
@@ -133080,6 +133147,7 @@ MonoBehaviour:
       MinZ: 422
       MaxZ: 450
       WallRunnable: 0
+      YawDeg: 0
     - Id: V3_TitanRunway
       MinX: -8
       MaxX: 8
@@ -133088,6 +133156,7 @@ MonoBehaviour:
       MinZ: 502
       MaxZ: 524
       WallRunnable: 0
+      YawDeg: 0
     - Id: V3_PillarWallL
       MinX: -6.8
       MaxX: -5.2
@@ -133096,6 +133165,7 @@ MonoBehaviour:
       MinZ: 524
       MaxZ: 580
       WallRunnable: 1
+      YawDeg: 0
     - Id: V3_PillarWallR
       MinX: 5.2
       MaxX: 6.8
@@ -133104,6 +133174,7 @@ MonoBehaviour:
       MinZ: 524
       MaxZ: 580
       WallRunnable: 1
+      YawDeg: 0
     - Id: V3_MidSlab
       MinX: -5
       MaxX: 5
@@ -133112,6 +133183,7 @@ MonoBehaviour:
       MinZ: 546
       MaxZ: 568
       WallRunnable: 0
+      YawDeg: 0
     - Id: V3_UpperSlab
       MinX: -8.5
       MaxX: 8.5
@@ -133120,6 +133192,7 @@ MonoBehaviour:
       MinZ: 584
       MaxZ: 610
       WallRunnable: 0
+      YawDeg: 0
     - Id: V3_CP3Deck
       MinX: -8.5
       MaxX: 8.5
@@ -133128,6 +133201,7 @@ MonoBehaviour:
       MinZ: 646
       MaxZ: 674
       WallRunnable: 0
+      YawDeg: 0
     - Id: V4_SlamBasin1
       MinX: -9
       MaxX: 9
@@ -133136,6 +133210,7 @@ MonoBehaviour:
       MinZ: 680
       MaxZ: 716
       WallRunnable: 0
+      YawDeg: 0
     - Id: V4_Causeway1
       MinX: -8.5
       MaxX: 8.5
@@ -133144,6 +133219,7 @@ MonoBehaviour:
       MinZ: 716
       MaxZ: 742
       WallRunnable: 0
+      YawDeg: 0
     - Id: V4_LintelDeck
       MinX: -7.5
       MaxX: 7.5
@@ -133152,30 +133228,34 @@ MonoBehaviour:
       MinZ: 788
       MaxZ: 818
       WallRunnable: 0
+      YawDeg: 0
     - Id: V4_LowLintel
       MinX: -7.5
       MaxX: 7.5
-      MinY: 45.35
-      MaxY: 48.8
+      MinY: 48
+      MaxY: 50.5
       MinZ: 798
       MaxZ: 801
       WallRunnable: 0
+      YawDeg: 0
     - Id: V4_LintelPillarL
       MinX: -9.2
       MaxX: -7.5
       MinY: 41.5
-      MaxY: 49.5
+      MaxY: 51
       MinZ: 798
       MaxZ: 801
       WallRunnable: 0
+      YawDeg: 0
     - Id: V4_LintelPillarR
       MinX: 7.5
       MaxX: 9.2
       MinY: 41.5
-      MaxY: 49.5
+      MaxY: 51
       MinZ: 798
       MaxZ: 801
       WallRunnable: 0
+      YawDeg: 0
     - Id: V4_WallL
       MinX: -6.8
       MaxX: -5.2
@@ -133184,6 +133264,7 @@ MonoBehaviour:
       MinZ: 824
       MaxZ: 868
       WallRunnable: 1
+      YawDeg: 0
     - Id: V4_WallR
       MinX: 5.2
       MaxX: 6.8
@@ -133192,6 +133273,7 @@ MonoBehaviour:
       MinZ: 824
       MaxZ: 868
       WallRunnable: 1
+      YawDeg: 0
     - Id: V4_MidCatch
       MinX: -5
       MaxX: 5
@@ -133200,6 +133282,7 @@ MonoBehaviour:
       MinZ: 838
       MaxZ: 856
       WallRunnable: 0
+      YawDeg: 0
     - Id: V4_CP4Deck
       MinX: -8.5
       MaxX: 8.5
@@ -133208,6 +133291,7 @@ MonoBehaviour:
       MinZ: 866
       MaxZ: 894
       WallRunnable: 0
+      YawDeg: 0
     - Id: V5_RiftTakeoff
       MinX: -8
       MaxX: 8
@@ -133216,6 +133300,7 @@ MonoBehaviour:
       MinZ: 944
       MaxZ: 964
       WallRunnable: 0
+      YawDeg: 0
     - Id: V5_RiftWallL
       MinX: -6.8
       MaxX: -5.2
@@ -133224,6 +133309,7 @@ MonoBehaviour:
       MinZ: 972
       MaxZ: 1018
       WallRunnable: 1
+      YawDeg: 0
     - Id: V5_RiftIsland1
       MinX: -5
       MaxX: 5
@@ -133232,6 +133318,7 @@ MonoBehaviour:
       MinZ: 984
       MaxZ: 1006
       WallRunnable: 0
+      YawDeg: 0
     - Id: V5_RiftWallR
       MinX: 5.2
       MaxX: 6.8
@@ -133240,6 +133327,7 @@ MonoBehaviour:
       MinZ: 1010
       MaxZ: 1058
       WallRunnable: 1
+      YawDeg: 0
     - Id: V5_RiftIsland2
       MinX: -5
       MaxX: 5
@@ -133248,6 +133336,7 @@ MonoBehaviour:
       MinZ: 1024
       MaxZ: 1046
       WallRunnable: 0
+      YawDeg: 0
     - Id: V5_CP5Deck
       MinX: -8.5
       MaxX: 8.5
@@ -133256,6 +133345,7 @@ MonoBehaviour:
       MinZ: 1064
       MaxZ: 1094
       WallRunnable: 0
+      YawDeg: 0
     - Id: V6_CoreLip
       MinX: -8
       MaxX: 8
@@ -133264,6 +133354,7 @@ MonoBehaviour:
       MinZ: 1148
       MaxZ: 1164
       WallRunnable: 0
+      YawDeg: 0
     - Id: V6_CoreBasin
       MinX: -9.5
       MaxX: 9.5
@@ -133272,6 +133363,7 @@ MonoBehaviour:
       MinZ: 1170
       MaxZ: 1208
       WallRunnable: 0
+      YawDeg: 0
     - Id: V6_CoreVaultDeck
       MinX: -8.5
       MaxX: 8.5
@@ -133280,6 +133372,7 @@ MonoBehaviour:
       MinZ: 1208
       MaxZ: 1228
       WallRunnable: 0
+      YawDeg: 0
     - Id: V6_FinalWallL
       MinX: -7.2
       MaxX: -5.6
@@ -133288,6 +133381,7 @@ MonoBehaviour:
       MinZ: 1228
       MaxZ: 1280
       WallRunnable: 1
+      YawDeg: 0
     - Id: V6_FinalWallR
       MinX: 5.6
       MaxX: 7.2
@@ -133296,6 +133390,7 @@ MonoBehaviour:
       MinZ: 1228
       MaxZ: 1280
       WallRunnable: 1
+      YawDeg: 0
     - Id: V6_MidAltarStone
       MinX: -5.5
       MaxX: 5.5
@@ -133304,6 +133399,7 @@ MonoBehaviour:
       MinZ: 1244
       MaxZ: 1264
       WallRunnable: 0
+      YawDeg: 0
     - Id: V6_FinishAltar
       MinX: -11.5
       MaxX: 11.5
@@ -133312,6 +133408,7 @@ MonoBehaviour:
       MinZ: 1274
       MaxZ: 1326
       WallRunnable: 0
+      YawDeg: 0
     Ramps:
     - Id: V1_EntryChute
       MinX: -7.5
@@ -133321,6 +133418,8 @@ MonoBehaviour:
       BaseY: 122
       TopY: 136
       RiseDir: 3
+      YawDeg: 0
+      BankAngleDeg: 0
     - Id: V1_Chute2
       MinX: -7.5
       MaxX: 7.5
@@ -133329,6 +133428,8 @@ MonoBehaviour:
       BaseY: 110
       TopY: 122
       RiseDir: 3
+      YawDeg: 0
+      BankAngleDeg: 0
     - Id: V2_RecoveryRamp
       MinX: -9
       MaxX: -5.8
@@ -133337,6 +133438,8 @@ MonoBehaviour:
       BaseY: 104
       TopY: 106.6
       RiseDir: 2
+      YawDeg: 0
+      BankAngleDeg: 0
     - Id: V2_AbyssChute
       MinX: -7.5
       MaxX: 7.5
@@ -133345,6 +133448,8 @@ MonoBehaviour:
       BaseY: 92
       TopY: 106
       RiseDir: 3
+      YawDeg: 0
+      BankAngleDeg: 0
     - Id: V3_TitanChute
       MinX: -8
       MaxX: 8
@@ -133353,6 +133458,8 @@ MonoBehaviour:
       BaseY: 74
       TopY: 92
       RiseDir: 3
+      YawDeg: 0
+      BankAngleDeg: 0
     - Id: V3_DropChute
       MinX: -7.5
       MaxX: 7.5
@@ -133361,6 +133468,8 @@ MonoBehaviour:
       BaseY: 64
       TopY: 75
       RiseDir: 3
+      YawDeg: 0
+      BankAngleDeg: 0
     - Id: V4_RecRamp1
       MinX: 5.8
       MaxX: 9
@@ -133369,6 +133478,8 @@ MonoBehaviour:
       BaseY: 56
       TopY: 58.5
       RiseDir: 2
+      YawDeg: 0
+      BankAngleDeg: 0
     - Id: V4_CausewayChute
       MinX: -7.5
       MaxX: 7.5
@@ -133377,6 +133488,8 @@ MonoBehaviour:
       BaseY: 44
       TopY: 58.5
       RiseDir: 3
+      YawDeg: 0
+      BankAngleDeg: 0
     - Id: V5_RiftChute
       MinX: -8
       MaxX: 8
@@ -133385,6 +133498,8 @@ MonoBehaviour:
       BaseY: 30
       TopY: 46
       RiseDir: 3
+      YawDeg: 0
+      BankAngleDeg: 0
     - Id: V6_CoreChute
       MinX: -8
       MaxX: 8
@@ -133393,6 +133508,8 @@ MonoBehaviour:
       BaseY: 10
       TopY: 28
       RiseDir: 3
+      YawDeg: 0
+      BankAngleDeg: 0
     - Id: V6_CoreRecovery
       MinX: -9.5
       MaxX: -6.5
@@ -133401,6 +133518,8 @@ MonoBehaviour:
       BaseY: 2
       TopY: 4.8
       RiseDir: 2
+      YawDeg: 0
+      BankAngleDeg: 0
     Poles:
     - Id: V1_EntryPole
       X: 0
@@ -135575,7 +135694,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4294113015
   m_fontColor: {r: 0.96862745, g: 0.9647059, b: 0.9490196, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -135588,7 +135707,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -138552,7 +138671,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4294113015
   m_fontColor: {r: 0.96862745, g: 0.9647059, b: 0.9490196, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -138565,7 +138684,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -138748,6 +138867,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1430783117}
   - component: {fileID: 1430783118}
+  - component: {fileID: 1430783119}
   m_Layer: 0
   m_Name: WarmLanternLight
   m_TagString: Untagged
@@ -138835,6 +138955,35 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!114 &1430783119
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1430783116}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &1431945027
 GameObject:
   m_ObjectHideFlags: 0
@@ -141887,7 +142036,6 @@ GameObject:
   m_Component:
   - component: {fileID: 1495978915}
   - component: {fileID: 1495978918}
-  - component: {fileID: 1495978917}
   - component: {fileID: 1495978916}
   m_Layer: 0
   m_Name: V4_LowLintel
@@ -141905,8 +142053,8 @@ Transform:
   m_GameObject: {fileID: 1495978914}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 47.074997, z: 799.5}
-  m_LocalScale: {x: 15, y: 3.4500008, z: 3}
+  m_LocalPosition: {x: 0, y: 49.25, z: 799.5}
+  m_LocalScale: {x: 15, y: 2.5, z: 3}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1355930183}
@@ -141960,27 +142108,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &1495978917
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1495978914}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 1, y: 1, z: 1}
-  m_Center: {x: 0, y: 0, z: 0}
 --- !u!33 &1495978918
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -144648,7 +144775,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4291211428
   m_fontColor: {r: 0.6431373, g: 0.6901961, b: 0.7764706, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -144661,7 +144788,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -144970,7 +145097,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -153043,7 +153170,7 @@ MonoBehaviour:
     m_Value: 10
   OutputChannel: 1
   StandbyUpdate: 2
-  m_StreamingVersion: 0
+  m_StreamingVersion: 20241001
   m_LegacyPriority: 0
   Target:
     TrackingTarget: {fileID: 993513896}
@@ -153104,7 +153231,7 @@ Transform:
   m_GameObject: {fileID: 1614291367}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 137.62, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -153545,7 +153672,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4294113015
   m_fontColor: {r: 0.96862745, g: 0.9647059, b: 0.9490196, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -153558,7 +153685,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -168702,7 +168829,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JungleMomentum.Player.KineticVfxController
   player: {fileID: 1908799684}
-  globalVolume: {fileID: 920310585}
+  globalVolume: {fileID: 0}
   windWispTexture: {fileID: 2800000, guid: ce140b1d6b39df148a65ddac1f3ca1b6, type: 3}
   dustPuffTexture: {fileID: 2800000, guid: 75c3b69e8ae835f4fa1321a35ae174bd, type: 3}
   airWaveBaseMaterial: {fileID: 2100000, guid: 575a9efe7153b9c4da85449e87f1ddf4, type: 2}
@@ -187811,6 +187938,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2062794181}
   - component: {fileID: 2062794180}
+  - component: {fileID: 2062794182}
   m_Layer: 0
   m_Name: SunLight
   m_TagString: Untagged
@@ -187898,6 +188026,35 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2062794182
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2062794179}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &2066619456
 GameObject:
   m_ObjectHideFlags: 0
@@ -192239,8 +192396,8 @@ SceneRoots:
   - {fileID: 425609847}
   - {fileID: 194252749}
   - {fileID: 1271089420}
-  - {fileID: 920310586}
   - {fileID: 1912631749}
   - {fileID: 997577044}
   - {fileID: 1185237898}
   - {fileID: 1211460799}
+  - {fileID: 517995434}

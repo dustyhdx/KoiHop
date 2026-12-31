@@ -345,13 +345,13 @@ namespace JungleMomentum.Player
                 }
             }
 
-            // --- Checkpoints (sequential 1..3, with generous high-altitude pole-launch ceiling & skip-recovery) ---
+            // --- Checkpoints (sequential 1..N, with generous high-altitude pole-launch ceiling & skip-recovery) ---
             if (route.checkpoints != null && _nextCheckpointIndex < route.checkpoints.Length)
             {
                 int matchedIdx = -1;
                 for (int i = _nextCheckpointIndex; i < route.checkpoints.Length; i++)
                 {
-                    if (ContainsGateWithAirCeiling(in route.checkpoints[i].TriggerCenter, in route.checkpoints[i].TriggerHalfExtents, centerPos, extraTopY: 18f))
+                    if (ContainsGateWithAirCeiling(in route.checkpoints[i].TriggerCenter, in route.checkpoints[i].TriggerHalfExtents, route.checkpoints[i].TriggerYawDeg, centerPos, extraTopY: 18f))
                     {
                         matchedIdx = i;
                         break;
@@ -378,7 +378,7 @@ namespace JungleMomentum.Player
             }
 
             // --- Finish Gate (generous upward ceiling so high pole launches never fly over, and auto-credits final CP if skipped) ---
-            bool inFinishGate = ContainsGateWithAirCeiling(in route.finishGate.TriggerCenter, in route.finishGate.TriggerHalfExtents, centerPos, extraTopY: 16f);
+            bool inFinishGate = ContainsGateWithAirCeiling(in route.finishGate.TriggerCenter, in route.finishGate.TriggerHalfExtents, route.finishGate.TriggerYawDeg, centerPos, extraTopY: 16f);
             bool hasClearedMostCheckpoints = route.checkpoints == null || route.checkpoints.Length == 0 || _nextCheckpointIndex >= Mathf.Max(1, route.checkpoints.Length - 1);
             if (inFinishGate && hasClearedMostCheckpoints)
             {
@@ -394,10 +394,22 @@ namespace JungleMomentum.Player
             }
         }
 
-        private static bool ContainsGateWithAirCeiling(in Vector3 center, in Vector3 halfExtents, Vector3 point, float extraTopY)
+        private static bool ContainsGateWithAirCeiling(in Vector3 center, in Vector3 halfExtents, float yawDeg, Vector3 point, float extraTopY)
         {
-            return Mathf.Abs(point.x - center.x) <= halfExtents.x &&
-                   Mathf.Abs(point.z - center.z) <= halfExtents.z &&
+            float dx = point.x - center.x;
+            float dz = point.z - center.z;
+            if (Mathf.Abs(yawDeg) >= 0.001f)
+            {
+                float rad = yawDeg * Mathf.Deg2Rad;
+                float cosY = Mathf.Cos(rad);
+                float sinY = Mathf.Sin(rad);
+                float lx = dx * cosY - dz * sinY;
+                float lz = dx * sinY + dz * cosY;
+                dx = lx;
+                dz = lz;
+            }
+            return Mathf.Abs(dx) <= halfExtents.x &&
+                   Mathf.Abs(dz) <= halfExtents.z &&
                    point.y >= center.y - halfExtents.y &&
                    point.y <= center.y + halfExtents.y + extraTopY;
         }

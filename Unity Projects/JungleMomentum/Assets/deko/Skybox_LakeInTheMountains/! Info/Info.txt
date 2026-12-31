@@ -1,0 +1,29 @@
+System requirement: Unity 2019.4.31f1
+
+Portfolio page
+https://aideko.hu/
+
+Support
+If you have any problems or need help with the package, drop me a line.
+
+License 
+The textures are the property of the author.
+The package and textures cannot be resold.
+The package and textures can only be modified or updated for your own use and NOT resold.
+The package may not be transferred to a third party.
+deko AI
+
+システム要件です。Unity 2019.4.31f1
+
+ポートフォリオページ
+https://aideko.hu/
+
+サポートについて
+パッケージの問題やヘルプが必要な場合は、私にラインをドロップしてください。
+
+ライセンスについて 
+テクスチャは作者の所有物です。
+パッケージとテクスチャの転売は禁止されています。
+本パッケージおよびテクスチャは、あなた自身の使用のためにのみ修正または更新することができ、再販することはできません。
+また、本パッケージを第三者に譲渡することはできません。
+deko AI

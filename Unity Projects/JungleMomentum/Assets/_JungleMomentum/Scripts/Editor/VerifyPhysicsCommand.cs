@@ -613,6 +613,68 @@ namespace JungleMomentum.Editor
                 Check("Zero AudioSources In Scene", audioSources.Length == 0, $"AudioSource count={audioSources.Length}");
             }
 
+            // 17. Arbitrary 3D Turn Support (Y-rotated OBBs, angled wall-runs/kicks, rotated & banked curved chutes)
+            {
+                // 17a. Angled 45-degree wall-run & wall-kick normal
+                ArenaGeometry wallArena = new ArenaGeometry { BoundsHalfSize = 120f, HasFloorPlane = true, WallRunnableBounds = false };
+                // Wall centered at (4, 3, 4) rotated 45 deg around Y (runs along NE diagonal (+0.707, +0.707))
+                // Half-extents: thickness 0.5 (hx), length 20 (hz). Placing wall offset to the right of NE line:
+                // Right of yaw=45deg is (+0.707, -0.707). Put wall center at (1.3, 3, -1.3) -> player at (0, 2, 0) moving NE has wall on right!
+                wallArena.Boxes.Add(new ArenaBox
+                {
+                    Id = "diag_wall_45",
+                    MinX = 1.3f - 0.5f, MaxX = 1.3f + 0.5f,
+                    MinY = 0f, MaxY = 8f,
+                    MinZ = -1.3f - 20f, MaxZ = -1.3f + 20f,
+                    WallRunnable = true,
+                    YawDeg = 45f
+                });
+                PlayerPhysicsState wst = KinetaPhysics.CreateInitialPlayerState(new Vector3(0f, 2.0f, 0f), 45f * Mathf.Deg2Rad);
+                wst.Grounded = false;
+                wst.Velocity = new Vector3(7.5f, -2.0f, 7.5f); // moving NE along wall
+                MovementInput wRunInp = new MovementInput { Forward = 1f };
+                MovementEvents wRunEv = KinetaPhysics.Step(ref wst, in wRunInp, wallArena, Dt);
+                Vector3 expectedNormal = new Vector3(-Mathf.Cos(45f * Mathf.Deg2Rad), 0f, Mathf.Sin(45f * Mathf.Deg2Rad)); // (-0.707, 0, +0.707)
+                float normalDot = Vector3.Dot(wst.WallNormal.normalized, expectedNormal);
+
+                MovementInput wKickInp = new MovementInput { Forward = 1f, JumpJustPressed = true };
+                MovementEvents wKickEv = KinetaPhysics.Step(ref wst, in wKickInp, wallArena, Dt);
+                bool angledWallOk = wRunEv.WallRunStarted && normalDot > 0.98f && wKickEv.WallJumped && wst.Velocity.y > 8.0f;
+
+                // 17b. Y-rotated 135-degree banked downhill chute (slides toward SE: +X, -Z with 10 deg banking!)
+                ArenaGeometry chuteArena = new ArenaGeometry { BoundsHalfSize = 200f, HasFloorPlane = false, WallRunnableBounds = false };
+                // Yaw = 135 deg -> Forward = (+0.707, -0.707). NegZ ramp drops along local +Z = world (+0.707, -0.707).
+                chuteArena.Ramps.Add(new ArenaRamp
+                {
+                    Id = "banked_chute_135",
+                    MinX = 0f - 8f, MaxX = 0f + 8f,
+                    MinZ = 0f - 25f, MaxZ = 0f + 25f,
+                    BaseY = 10f, TopY = 26f,
+                    RiseDir = RampRiseDir.NegZ,
+                    YawDeg = 135f,
+                    BankAngleDeg = 10f
+                });
+                // Start near top of ramp (local lz = -22 -> world = (-22*sin135, -22*cos135) = (-15.55, +15.55))
+                float r135 = 135f * Mathf.Deg2Rad;
+                Vector3 startTop = new Vector3(-22f * Mathf.Sin(r135), 25.0f, -22f * Mathf.Cos(r135));
+                PlayerPhysicsState cst = KinetaPhysics.CreateInitialPlayerState(startTop, r135);
+                cst.Velocity = new Vector3(8f * Mathf.Sin(r135), 0f, 8f * Mathf.Cos(r135));
+                float maxChuteSpd = 0f;
+                for (int i = 0; i < 180; i++)
+                {
+                    MovementInput slideInp = new MovementInput { Forward = 1f, CrouchHeld = true, CrouchJustPressed = i == 0 };
+                    KinetaPhysics.Step(ref cst, in slideInp, chuteArena, Dt);
+                    maxChuteSpd = Mathf.Max(maxChuteSpd, KinetaPhysics.HorizontalSpeed(cst.Velocity));
+                }
+                bool movedSE = cst.Position.x > 4f && cst.Position.z < -4f && cst.Position.y < 20f;
+                bool bankedChuteOk = maxChuteSpd > 20f && movedSE;
+
+                Check(
+                    "3D Turn Physics (45° Angled Wall-Run/Kick & 135° Banked Downhill Chute)",
+                    angledWallOk && bankedChuteOk,
+                    $"angledWall=(hit={wRunEv.WallRunStarted}, nDot={normalDot:F3}, kick={wKickEv.WallJumped}), banked135Chute=(maxSpd={maxChuteSpd:F2} m/s, endPos={cst.Position})");
+            }
+
             sb.AppendLine($"=== SUMMARY: {(failures.Count == 0 ? "ALL CHECKS PASSED" : failures.Count + " CHECK(S) FAILED")} ===");
             string report = sb.ToString();
             Debug.Log(report);

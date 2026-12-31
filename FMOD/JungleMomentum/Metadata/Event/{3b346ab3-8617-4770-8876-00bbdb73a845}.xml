@@ -89,6 +89,9 @@
 	</object>
 	<object class="MixerBusPanner" id="{fbcf7d3e-c837-4fd3-a786-9f6a9990f9a4}" />
 	<object class="ProgrammerSound" id="{64046dc8-0dbe-44ea-99a0-3c8bb9125289}">
+		<property name="isAsync">
+			<value>true</value>
+		</property>
 		<property name="length">
 			<value>2</value>
 		</property>

@@ -100,10 +100,26 @@ namespace JungleMomentum.Player
         private SkinnedMeshRenderer _faceMeshRenderer;
         private int _faceBlushBlendShapeIndex = -1;
         private bool _blushLookupDone;
+        private VrmLipSyncDriver _lipSyncDriver;
 
         public DateExpressionTag CurrentDateExpression => _currentDateExpression;
         public Vector3 CurrentDateHeadEuler => _dateHeadEulerCurrent;
         public Vector2 CurrentDateEyeGazeDeg => _dateEyeGazeCurrentDeg;
+        public VrmLipSyncDriver LipSyncDriver => EnsureLipSyncDriver();
+        public string CharacterId
+        {
+            get
+            {
+                if (_profile != null && !string.IsNullOrEmpty(_profile.characterId))
+                    return DatingScriptParser.NormalizeCharacterId(_profile.characterId);
+                string hint = vrmInstance != null ? vrmInstance.name : gameObject.name;
+                string lower = string.IsNullOrEmpty(hint) ? string.Empty : hint.ToLowerInvariant();
+                if (lower.Contains("kora")) return "kora";
+                if (lower.Contains("vexa")) return "vexa";
+                if (lower.Contains("lumi")) return "lumi";
+                return "solana";
+            }
+        }
 
         // Smoothly slerped live bone rotations so transitions between run, rising, apex, falling, and landing never snap
         private bool _poseInitialized;
@@ -281,6 +297,18 @@ namespace JungleMomentum.Player
                 shockwaveRing.gameObject.SetActive(false);
 
             CacheBonesAndMaterials();
+            EnsureLipSyncDriver();
+        }
+
+        public VrmLipSyncDriver EnsureLipSyncDriver(string characterIdOverride = null)
+        {
+            if (_lipSyncDriver == null)
+                _lipSyncDriver = GetComponent<VrmLipSyncDriver>();
+            if (_lipSyncDriver == null)
+                _lipSyncDriver = gameObject.AddComponent<VrmLipSyncDriver>();
+
+            _lipSyncDriver.BindRig(this, characterIdOverride ?? CharacterId);
+            return _lipSyncDriver;
         }
 
         private void Start()
@@ -331,8 +359,49 @@ namespace JungleMomentum.Player
             _modelYawDeg = initialYawDeg;
             _prevModelYawDeg = initialYawDeg;
             CacheBonesAndMaterials();
+            if (_lipSyncDriver != null)
+                _lipSyncDriver.BindRig(this, CharacterId);
             if (_springBonesConfigured)
                 RefreshTrackedSpringJointProfile();
+            if (Application.isPlaying && _profile != null)
+                UpdateMToonRim(0.15f, _profile.accentColor);
+        }
+
+        /// <summary>
+        /// Clears transient motion pulses, pose-holds, and Wipeout/Date flags when swapping active VRM rigs
+        /// so the newly activated heroine snaps cleanly to the current facing with zero stale deformation.
+        /// </summary>
+        public void ResetTransientStateOnSwap(float initialYawDeg)
+        {
+            _modelYawDeg = initialYawDeg;
+            _prevModelYawDeg = initialYawDeg;
+            _yawAngVelDeg = 0f;
+            _slamImpactHoldTimer = 0f;
+            _slamImpactBlend = 0f;
+            _slamSquashImpulse = 0f;
+            _reboundStretchPulse = 0f;
+            _poleStretchPulse = 0f;
+            _landingCompressTimer = 0f;
+            _landingCompressBlend = 0f;
+            _sprintAnticLean = 0f;
+            _whipLeanLag = 0f;
+            _poseHoldTimer = 0f;
+            _postHoldSnapBoostTimer = 0f;
+            _upperEventKick = Vector3.zero;
+            _lowerEventKick = Vector3.zero;
+            _whipEventKick = 0f;
+            _isWipeoutFrozen = false;
+            _poseInitialized = false;
+
+            if (yawRoot != null)
+                yawRoot.localRotation = Quaternion.Euler(0f, initialYawDeg, 0f);
+            if (squashStretchPivot != null)
+            {
+                squashStretchPivot.localScale = Vector3.one;
+                squashStretchPivot.localPosition = Vector3.zero;
+            }
+
+            CacheBonesAndMaterials();
         }
 
         public void SetDateScenePose(bool active)
@@ -348,9 +417,11 @@ namespace JungleMomentum.Player
                 _airBlend = 0f;
                 _poseHoldTimer = 0f;
                 EnsureBlushSupportCached();
+                EnsureLipSyncDriver();
             }
             else
             {
+                _lipSyncDriver?.StopAndZeroImmediate();
                 _dateHeadEulerTarget = Vector3.zero;
                 _dateEyeGazeTargetDeg = Vector2.zero;
                 _targetNeutralW = 0f;
@@ -385,6 +456,7 @@ namespace JungleMomentum.Player
             {
                 SetFirstPersonHeadHidden(false);
                 _impactBlinkTimer = 0f;
+                _lipSyncDriver?.StopAndZeroImmediate();
             }
         }
 
@@ -419,19 +491,31 @@ namespace JungleMomentum.Player
         {
             if (!_bonesCached) CacheBonesAndMaterials();
 
-            if (_leftEye != null && _rightEye != null)
+            if (_head != null)
             {
-                eyePos = 0.5f * (_leftEye.position + _rightEye.position);
-                headUp = _head != null ? _head.up : Vector3.up;
-                headForward = _head != null ? _head.forward : (yawRoot != null ? yawRoot.forward : transform.forward);
+                headUp = _head.up.sqrMagnitude > 1e-4f ? _head.up.normalized : Vector3.up;
+                headForward = _head.forward.sqrMagnitude > 1e-4f
+                    ? _head.forward.normalized
+                    : (yawRoot != null ? yawRoot.forward : transform.forward);
+
+                // When _head is scaled down to 0.001 in First-Person, eye bones collapse onto _head.position;
+                // compute true forehead anchor from _head.position + anatomical eye/forehead vertical offset.
+                if (_isFirstPerson || _head.localScale.x < 0.5f || _leftEye == null || _rightEye == null)
+                {
+                    eyePos = _head.position + headUp * 0.11f + headForward * 0.06f;
+                }
+                else
+                {
+                    eyePos = 0.5f * (_leftEye.position + _rightEye.position) + headUp * 0.045f + headForward * 0.05f;
+                }
                 return true;
             }
 
-            if (_head != null)
+            if (_leftEye != null && _rightEye != null)
             {
-                eyePos = _head.position + _head.up * 0.065f;
-                headUp = _head.up;
-                headForward = _head.forward;
+                eyePos = 0.5f * (_leftEye.position + _rightEye.position);
+                headUp = Vector3.up;
+                headForward = yawRoot != null ? yawRoot.forward : transform.forward;
                 return true;
             }
 

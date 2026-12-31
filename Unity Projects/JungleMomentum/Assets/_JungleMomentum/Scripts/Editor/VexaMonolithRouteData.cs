@@ -128,9 +128,9 @@ namespace JungleMomentum.Editor
 
             AddRamp("V4_CausewayChute", -7.5f, 7.5f, 742f, 788f, 44f, 58.5f, RampRiseDir.NegZ, RouteSurfaceStyle.GoldChute);
             AddBox("V4_LintelDeck", -7.5f, 7.5f, 41.5f, 44f, 788f, 818f, false, RouteSurfaceStyle.StoneDeck);
-            AddBox("V4_LowLintel", -7.5f, 7.5f, 45.35f, 48.8f, 798f, 801f, false, RouteSurfaceStyle.TempleLintel);
-            AddBox("V4_LintelPillarL", -9.2f, -7.5f, 41.5f, 49.5f, 798f, 801f, false, RouteSurfaceStyle.AccentPillar);
-            AddBox("V4_LintelPillarR", 7.5f, 9.2f, 41.5f, 49.5f, 798f, 801f, false, RouteSurfaceStyle.AccentPillar);
+            AddBox("V4_LowLintel", -7.5f, 7.5f, 48.0f, 50.5f, 798f, 801f, false, RouteSurfaceStyle.TempleLintel);
+            AddBox("V4_LintelPillarL", -9.2f, -7.5f, 41.5f, 51.0f, 798f, 801f, false, RouteSurfaceStyle.AccentPillar);
+            AddBox("V4_LintelPillarR", 7.5f, 9.2f, 41.5f, 51.0f, 798f, 801f, false, RouteSurfaceStyle.AccentPillar);
 
             AddPole("V4_CausewayPole1", 0f, 44f, 822f, 16f);
             AddBox("V4_WallL", -6.8f, -5.2f, 43f, 58f, 824f, 868f, true, RouteSurfaceStyle.MossWallRun);

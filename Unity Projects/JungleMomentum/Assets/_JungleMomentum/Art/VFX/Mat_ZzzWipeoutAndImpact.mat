@@ -25,8 +25,8 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _ImpactInvert: 0
-    - _ImpactWeight: 0.012079885
+    - _ImpactInvert: 1
+    - _ImpactWeight: 0.0407937
     - _WipeoutWeight: 0
     m_Colors:
     - _AccentColor: {r: 1, g: 0.8156863, b: 0, a: 1}

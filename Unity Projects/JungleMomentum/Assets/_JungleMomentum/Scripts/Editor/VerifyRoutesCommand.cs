@@ -25,6 +25,7 @@ namespace JungleMomentum.Editor
         private const float Dt = KinetaPhysics.FixedTimestep;
 
         private const string HubScenePath = "Assets/_JungleMomentum/Scenes/JungleHub.unity";
+        private const string SolanaConventCliffsPath = "Assets/_JungleMomentum/Scenes/Route_Solana_ConventCliffs.unity";
         private const string SolanaRoutePath = "Assets/_JungleMomentum/Scenes/Route_Solana_TempleChutes.unity";
         private const string KoraRoutePath = "Assets/_JungleMomentum/Scenes/Route_Kora_EmeraldCanopy.unity";
         private const string VexaRoutePath = "Assets/_JungleMomentum/Scenes/Route_Vexa_SunkenMonolith.unity";
@@ -59,8 +60,9 @@ namespace JungleMomentum.Editor
             bool hubInBuild = EditorBuildSettings.scenes.Any(s => s.enabled && s.path == HubScenePath);
             Check("Build Settings Return-to-Hub", hubInBuild, $"JungleHub enabled in BuildSettings={hubInBuild}");
 
-            // 3. Audit all 5 scenes on disk: 0 Jump Pads, 0 AudioSources, Finish Goal + DateSceneController wired
+            // 3. Audit all scenes on disk: 0 Jump Pads, 0 AudioSources, Finish Goal + DateSceneController wired
             AuditScene(HubScenePath, isRouteScene: false, Check);
+            AuditScene(SolanaConventCliffsPath, isRouteScene: true, Check);
             AuditScene(SolanaRoutePath, isRouteScene: true, Check);
             AuditScene(KoraRoutePath, isRouteScene: true, Check);
             AuditScene(VexaRoutePath, isRouteScene: true, Check);
@@ -69,7 +71,8 @@ namespace JungleMomentum.Editor
             // Return cleanly to JungleHub
             EditorSceneManager.OpenScene(HubScenePath, OpenSceneMode.Single);
 
-            // 4. Simulate all 4 routes at 120 Hz under Max Velocity Cap + DualMass + DMC Style variety chains
+            // 4. Simulate all routes at 120 Hz under Max Velocity Cap + DualMass + DMC Style variety chains
+            VerifySolanaConventCliffsRoute(Check);
             VerifySolanaRoute(Check);
             VerifyKoraRoute(Check);
             VerifyVexaRoute(Check);
@@ -156,6 +159,99 @@ namespace JungleMomentum.Editor
                 $"{label} VRM 1.0 Hard Lock Intact",
                 hasPrefab && vrmInst != null && isHuman && springCount > 0 && totalMats > 0 && mtoon10Mats == totalMats,
                 $"prefab={hasPrefab}, Vrm10Instance={vrmInst != null}, humanoid={isHuman}, springs={springCount}, MToon10={mtoon10Mats}/{totalMats}");
+        }
+
+        private static void VerifySolanaConventCliffsRoute(Action<string, bool, string> check)
+        {
+            SolanaConventCliffsRouteData.Build(out ArenaGeometry arena, out RouteDefinition route, out _, out _, out _, out _);
+
+            Vector3[] nav =
+            {
+                new Vector3(13f, 74f, 13f),
+                new Vector3(44f, 54f, 74f),
+                new Vector3(60f, 34f, 148f),
+                new Vector3(60f, 34f, 180f),
+                new Vector3(48f, 18f, 254f),
+                new Vector3(54f, 14f, 306f),
+                new Vector3(84f, 14f, 336f),
+                new Vector3(140f, 14f, 356f),
+                new Vector3(196f, 13f, 340f),
+                new Vector3(224f, 12f, 310f),
+                new Vector3(208f, 10.8f, 258f),
+                new Vector3(164f, 10.0f, 222f),
+                new Vector3(148f, 9.8f, 188f),
+                new Vector3(162f, 9.8f, 180f),
+                new Vector3(204f, 10.2f, 173f),
+                new Vector3(246f, 10.5f, 166f),
+                new Vector3(278f, 11.5f, 162f),
+                new Vector3(308f, 16.5f, 166f),
+                new Vector3(332f, 16.5f, 170f),
+                new Vector3(362f, 22.5f, 176f),
+                new Vector3(384f, 22.5f, 180f),
+                new Vector3(414f, 28.0f, 184f),
+                new Vector3(440f, 28.0f, 187f)
+            };
+            int navIdx = 0;
+
+            SimulateAndCheckRoute(
+                "Solana — Convent Cliffs (3D Grounded Landscape)",
+                "Assets/_JungleMomentum/Data/Profiles/Profile_Solana.asset",
+                SolanaConventCliffsRouteData.SpawnPos,
+                arena,
+                route,
+                (ref PlayerPhysicsState st, ArenaGeometry a, bool slamWin) =>
+                {
+                    while (navIdx < nav.Length - 1)
+                    {
+                        Vector2 diff = new Vector2(nav[navIdx].x - st.Position.x, nav[navIdx].z - st.Position.z);
+                        if (diff.magnitude < 11.5f) navIdx++;
+                        else break;
+                    }
+
+                    Vector3 tgt = nav[navIdx];
+                    float dx = tgt.x - st.Position.x;
+                    float dz = tgt.z - st.Position.z;
+                    float desiredYaw = Mathf.Atan2(dx, dz);
+                    float dyaw = Mathf.DeltaAngle(st.Yaw * Mathf.Rad2Deg, desiredYaw * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+                    st.Yaw += Mathf.Clamp(dyaw, -10.0f * Dt, 10.0f * Dt);
+
+                    float curH = KinetaPhysics.HorizontalSpeed(st.Velocity);
+                    bool onDownhill = KinetaPhysics.SampleRampAt(st.Position.x, st.Position.z, a.Ramps, out RampSample rs) &&
+                                      (Mathf.Sin(st.Yaw) * rs.DownX + Mathf.Cos(st.Yaw) * rs.DownZ > 0.20f);
+
+                    bool wantPole = !string.IsNullOrEmpty(st.NearPoleId) &&
+                                    st.NearPoleId != "A3_UpperEntryPole";
+                    if (wantPole)
+                    {
+                        Vector3 poleTgt = (new Vector2(dx, dz).magnitude < 14f && navIdx < nav.Length - 1) ? nav[navIdx + 1] : tgt;
+                        float pdx = poleTgt.x - st.Position.x;
+                        float pdz = poleTgt.z - st.Position.z;
+                        st.Yaw = Mathf.Atan2(pdx, pdz);
+                        float dy = poleTgt.y - st.Position.y;
+                        st.Pitch = dy > 3.5f ? 0.36f : (dy > 1.0f ? 0.20f : 0.10f);
+                    }
+                    else st.Pitch = 0f;
+
+                    bool onFlatCoast = st.Grounded && !onDownhill && Mathf.Abs(dyaw) < 0.22f &&
+                                       navIdx >= 6 && navIdx <= 16 && st.SlideBoostCooldown <= 0f && curH >= 7.2f && curH < 13.8f;
+                    bool keepSlide = st.IsSliding && !onDownhill && navIdx >= 6 && navIdx <= 16 && curH >= 12.2f && Mathf.Abs(dyaw) < 0.25f;
+                    bool wantJump = (slamWin && (navIdx == 3 || navIdx == 6)) || st.IsWallRunning;
+                    bool crouch = (onDownhill || onFlatCoast || keepSlide) && !wantJump && !wantPole && Mathf.Abs(dyaw) < 0.45f;
+
+                    return new MovementInput
+                    {
+                        Forward = 1f,
+                        Right = Mathf.Clamp(dyaw * 1.6f, -1f, 1f),
+                        CrouchHeld = crouch,
+                        CrouchJustPressed = crouch && !st.IsCrouching,
+                        SprintHeld = !crouch,
+                        JumpJustPressed = wantJump,
+                        JumpHeld = wantJump,
+                        InteractJustPressed = wantPole
+                    };
+                },
+                check,
+                SolanaConventCliffsRouteData.SpawnYawDeg);
         }
 
         private static void VerifySolanaRoute(Action<string, bool, string> check)
@@ -303,7 +399,8 @@ namespace JungleMomentum.Editor
             ArenaGeometry arena,
             RouteDefinition route,
             SimPilot pilot,
-            Action<string, bool, string> check)
+            Action<string, bool, string> check,
+            float spawnYawDeg = 0f)
         {
             CharacterPhysicsProfile prof = AssetDatabase.LoadAssetAtPath<CharacterPhysicsProfile>(profilePath);
             check($"{routeLabel} Profile", prof != null, prof != null ? $"T={prof.upperTorsoMass}, G={prof.glutealMass}" : "MISSING");
@@ -312,7 +409,7 @@ namespace JungleMomentum.Editor
             PhysicsModifiers mods = prof.ComputeModifiers();
             DualMassSettings dms = prof.ToDualMassSettings();
 
-            PlayerPhysicsState st = KinetaPhysics.CreateInitialPlayerState(spawnPos, 0f);
+            PlayerPhysicsState st = KinetaPhysics.CreateInitialPlayerState(spawnPos, spawnYawDeg * Mathf.Deg2Rad);
             var dm = new DualMassSystem();
             dm.Reset(Vector3.zero, true, in dms);
 
@@ -422,14 +519,14 @@ namespace JungleMomentum.Editor
 
                 for (int c = 0; c < route.checkpoints.Length; c++)
                 {
-                    if (!cpHit[c] && ContainsGateAir(route.checkpoints[c].TriggerCenter, route.checkpoints[c].TriggerHalfExtents, center, 18f))
+                    if (!cpHit[c] && ContainsGateAir(route.checkpoints[c].TriggerCenter, route.checkpoints[c].TriggerHalfExtents, route.checkpoints[c].TriggerYawDeg, center, 18f))
                     {
                         cpHit[c] = true;
                         cpMs[c] = Mathf.RoundToInt((float)runMs);
                     }
                 }
 
-                if (cpHit.All(x => x) && ContainsGateAir(route.finishGate.TriggerCenter, route.finishGate.TriggerHalfExtents, center, 16f))
+                if (cpHit.All(x => x) && ContainsGateAir(route.finishGate.TriggerCenter, route.finishGate.TriggerHalfExtents, route.finishGate.TriggerYawDeg, center, 16f))
                 {
                     finished = true;
                     finishMs = Mathf.RoundToInt((float)runMs);
@@ -464,10 +561,22 @@ namespace JungleMomentum.Editor
                 $"finished={finished}, void={fellVoid}, time={finishMs / 1000f:F2}s (S-par={route.parTimeMs / 1000f:F2}s), CPs=[{string.Join(",", cpMs)}], style={tracker.TotalStyleScore}/{route.styleTarget} (peak={tracker.PeakRank}), rank={rankClean}, stars={starsClean}, strictReject={strictChecksOk}, slams={slams}, whips={whips}, poles={poles}, wallR={wallRuns}, pads={pads}, peak={peakSpd:F1} m/s");
         }
 
-        private static bool ContainsGateAir(Vector3 center, Vector3 halfExtents, Vector3 point, float extraTopY)
+        private static bool ContainsGateAir(Vector3 center, Vector3 halfExtents, float yawDeg, Vector3 point, float extraTopY)
         {
-            return Mathf.Abs(point.x - center.x) <= halfExtents.x &&
-                   Mathf.Abs(point.z - center.z) <= halfExtents.z &&
+            float dx = point.x - center.x;
+            float dz = point.z - center.z;
+            if (Mathf.Abs(yawDeg) >= 0.001f)
+            {
+                float rad = yawDeg * Mathf.Deg2Rad;
+                float cosY = Mathf.Cos(rad);
+                float sinY = Mathf.Sin(rad);
+                float lx = dx * cosY - dz * sinY;
+                float lz = dx * sinY + dz * cosY;
+                dx = lx;
+                dz = lz;
+            }
+            return Mathf.Abs(dx) <= halfExtents.x &&
+                   Mathf.Abs(dz) <= halfExtents.z &&
                    point.y >= center.y - halfExtents.y &&
                    point.y <= center.y + halfExtents.y + extraTopY;
         }

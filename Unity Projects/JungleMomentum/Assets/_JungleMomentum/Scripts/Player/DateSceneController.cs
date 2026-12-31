@@ -67,6 +67,7 @@ namespace JungleMomentum.Player
         private bool _runIsNewRecord;
         private string _characterId = "solana";
         private string _routeId = "cascading-temple-chutes";
+        private bool _stagedDifferentHeroineForDate;
 
         private DateDialogueBeat[] _activeBeats = Array.Empty<DateDialogueBeat>();
         private int _beatIndex;
@@ -145,6 +146,7 @@ namespace JungleMomentum.Player
             if (runManager == null) runManager = FindAnyObjectByType<RouteRunManager>();
             if (cinemachineBrain == null) cinemachineBrain = FindAnyObjectByType<CinemachineBrain>();
             if (dateHud == null) dateHud = FindAnyObjectByType<DateSceneHud>();
+            EnsureDateCameraBinding();
 
             if (cinemachineBrain != null)
                 _savedDefaultBlendTime = cinemachineBrain.DefaultBlend.Time;
@@ -190,12 +192,14 @@ namespace JungleMomentum.Player
         {
             if (runManager != null)
                 runManager.RunCompleted -= OnRunCompleted;
+            DateAudioEvents.RaiseVoiceCueStopped(_characterId);
             TeardownWipeoutRenderStack();
             ZzzWipeoutRenderState.Reset();
         }
 
         private void OnDestroy()
         {
+            DateAudioEvents.RaiseVoiceCueStopped(_characterId);
             Time.timeScale = 1f;
             TeardownWipeoutRenderStack();
             ZzzWipeoutRenderState.Reset();
@@ -245,6 +249,8 @@ namespace JungleMomentum.Player
                 rig.SetExpression(GetInitialReactionMood(_characterId, rank), GetInitialReactionWeight(_characterId, rank));
                 rig.SetWipeoutPoseFrozen(true);
             }
+
+            EnsureDateCameraBinding();
 
             // Trigger optional 1-2 frame monochrome peak impact flash when entering Wipeout freeze!
             var kvfx = player != null ? player.GetComponent<KineticVfxController>() : FindAnyObjectByType<KineticVfxController>();
@@ -374,9 +380,12 @@ namespace JungleMomentum.Player
             ZzzWipeoutRenderState.Reset();
             Time.timeScale = 1f;
 
+            EnsureDateCameraBinding();
+
             // Position the heroine cleanly on the Finish Sanctuary terrace so replayed Dates have the same scenic framing
             PositionPlayerAtFinishSanctuary();
 
+            FmodDateAudioBridge.EnsureActive();
             GameplayAudioEvents.RaiseDateSceneStarted(_characterId, _runRank);
 
             if (player != null)
@@ -386,11 +395,12 @@ namespace JungleMomentum.Player
                 player.SetControlLocked(true, unlockCursor: true);
             }
 
-            VrmCharacterRig rig = ActiveRig;
+            VrmCharacterRig rig = EnsureRouteHeroineStagedForDate();
             if (rig != null)
             {
                 rig.SetWipeoutPoseFrozen(false);
                 rig.SetDateScenePose(true);
+                rig.EnsureLipSyncDriver(_characterId);
             }
 
             if (cinemachineBrain != null)
@@ -419,18 +429,127 @@ namespace JungleMomentum.Player
             return true;
         }
 
+        private void EnsureDateCameraBinding()
+        {
+            if (dateCamera == null)
+            {
+                foreach (CinemachineCamera cam in FindObjectsByType<CinemachineCamera>(FindObjectsInactive.Include))
+                {
+                    if (cam != null && cam.name.IndexOf("Date", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        dateCamera = cam;
+                        break;
+                    }
+                }
+            }
+
+            if (dateCameraAnchor == null)
+            {
+                GameObject anchorGo = GameObject.Find("DateCameraAnchor");
+                if (anchorGo != null)
+                    dateCameraAnchor = anchorGo.transform;
+            }
+
+            if (dateCamera != null && dateCameraAnchor != null)
+            {
+                dateCamera.Follow = dateCameraAnchor;
+                dateCamera.LookAt = null;
+            }
+        }
+
         private void PositionPlayerAtFinishSanctuary()
         {
             if (player == null) return;
-            var prov = FindAnyObjectByType<ArenaGeometryProvider>();
-            if (prov == null || prov.Geometry == null || prov.Geometry.Boxes.Count == 0) return;
 
-            ArenaBox finishBox = prov.Geometry.Boxes[prov.Geometry.Boxes.Count - 1];
-            float cx = 0.5f * (finishBox.MinX + finishBox.MaxX);
-            float z = Mathf.Lerp(finishBox.MinZ, finishBox.MaxZ, 0.55f);
-            Vector3 sanctuaryPos = new Vector3(cx, finishBox.MaxY, z);
-            // Face slightly back toward the sunlit sanctuary approach so the finish shrine & lanterns frame behind her
-            player.TeleportAndReset(sanctuaryPos, Mathf.PI);
+            Vector3 sanctuaryPos;
+            float facingYawRad;
+
+            GameObject sanctObj = GameObject.Find("FinishSanctuaryDressing");
+            var prov = FindAnyObjectByType<ArenaGeometryProvider>();
+
+            if (sanctObj != null)
+            {
+                Transform st = sanctObj.transform;
+                Vector3 fwd = st.forward;
+                fwd.y = 0f;
+                if (fwd.sqrMagnitude < 1e-4f) fwd = Vector3.forward;
+                fwd.Normalize();
+
+                // Stage heroine cleanly on the open sunlit sanctuary terrace (+8m past the Finish Arch,
+                // directly under FinishLight_Altar) facing outward toward the open terrace so the Finish Arch
+                // & sunlit sanctuary frame cleanly behind her with zero pillar or underside obstructions.
+                Vector3 candidate = st.position + fwd * 8.0f;
+                float groundY = st.position.y;
+                if (TrySampleSolidFinishFloorY(prov, candidate.x, candidate.z, st.position.y, out float sampledY))
+                    groundY = sampledY;
+
+                sanctuaryPos = new Vector3(candidate.x, groundY, candidate.z);
+                facingYawRad = Mathf.Atan2(fwd.x, fwd.z);
+            }
+            else if (prov != null && prov.Geometry != null && prov.Geometry.Boxes.Count > 0)
+            {
+                ArenaBox finishBox = prov.Geometry.Boxes[prov.Geometry.Boxes.Count - 1];
+                float cx = 0.5f * (finishBox.MinX + finishBox.MaxX);
+                float cz = 0.5f * (finishBox.MinZ + finishBox.MaxZ);
+                float yawRad = finishBox.YawDeg * Mathf.Deg2Rad;
+                Vector3 boxFwd = new Vector3(Mathf.Sin(yawRad), 0f, Mathf.Cos(yawRad));
+                float offset = Mathf.Clamp((finishBox.MaxZ - finishBox.MinZ) * 0.12f, 2f, 8f);
+                sanctuaryPos = new Vector3(cx + boxFwd.x * offset, finishBox.MaxY, cz + boxFwd.z * offset);
+                facingYawRad = yawRad;
+            }
+            else
+            {
+                return;
+            }
+
+            player.TeleportAndReset(sanctuaryPos, facingYawRad);
+        }
+
+        private static bool TrySampleSolidFinishFloorY(
+            ArenaGeometryProvider prov,
+            float x,
+            float z,
+            float referenceY,
+            out float bestY)
+        {
+            bestY = referenceY;
+            if (prov == null || prov.Geometry == null || prov.Geometry.Boxes == null)
+                return false;
+
+            bool found = false;
+            float bestDiff = float.PositiveInfinity;
+            var boxes = prov.Geometry.Boxes;
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                ArenaBox b = boxes[i];
+                if (b.WallRunnable) continue;
+
+                bool inside;
+                if (Mathf.Abs(b.YawDeg) < 0.001f)
+                {
+                    inside = x >= b.MinX && x <= b.MaxX && z >= b.MinZ && z <= b.MaxZ;
+                }
+                else
+                {
+                    float bcx = 0.5f * (b.MinX + b.MaxX);
+                    float bcz = 0.5f * (b.MinZ + b.MaxZ);
+                    float hx = 0.5f * (b.MaxX - b.MinX);
+                    float hz = 0.5f * (b.MaxZ - b.MinZ);
+                    float rad = b.YawDeg * Mathf.Deg2Rad;
+                    KinetaPhysics.WorldToLocalXZ(x, z, bcx, bcz, Mathf.Cos(rad), Mathf.Sin(rad), out float lx, out float lz);
+                    inside = Mathf.Abs(lx) <= hx && Mathf.Abs(lz) <= hz;
+                }
+
+                if (!inside) continue;
+                float diff = Mathf.Abs(b.MaxY - referenceY);
+                if (diff < 6f && diff < bestDiff)
+                {
+                    bestDiff = diff;
+                    bestY = b.MaxY;
+                    found = true;
+                }
+            }
+            return found;
         }
 
         private void EnterOpenerDialogue()
@@ -438,16 +557,27 @@ namespace JungleMomentum.Player
             TeardownWipeoutRenderStack();
             ZzzWipeoutRenderState.WipeoutWeight = 0f;
             ZzzWipeoutRenderState.ImpactFlashWeight = 0f;
+            EnsureDateCameraBinding();
 
             Time.timeScale = 1f;
             if (player != null)
+            {
+                PositionPlayerAtFinishSanctuary();
                 player.SetControlLocked(true, unlockCursor: true);
+            }
 
-            VrmCharacterRig rig = ActiveRig;
+            VrmCharacterRig preRig = ActiveRig;
+            if (preRig != null)
+                preRig.SetWipeoutPoseFrozen(false);
+
+            FmodDateAudioBridge.EnsureActive();
+
+            VrmCharacterRig rig = EnsureRouteHeroineStagedForDate();
             if (rig != null)
             {
                 rig.SetWipeoutPoseFrozen(false);
                 rig.SetDateScenePose(true);
+                rig.EnsureLipSyncDriver(_characterId);
             }
 
             if (cinemachineBrain != null)
@@ -510,6 +640,8 @@ namespace JungleMomentum.Player
 
             if (_isScriptedDateMode)
             {
+                DateAudioEvents.RaiseVoiceCueStopped(_characterId);
+
                 DateScriptNode current = CurrentScriptNode;
                 if (current == null || current.NextNodeIndex < 0)
                 {
@@ -521,6 +653,8 @@ namespace JungleMomentum.Player
                 PresentCurrentScriptNode();
                 return;
             }
+
+            DateAudioEvents.RaiseVoiceCueStopped(_characterId);
 
             _beatIndex++;
             if (_beatIndex < _activeBeats.Length)
@@ -604,6 +738,7 @@ namespace JungleMomentum.Player
             DateScriptNode node = _activeScriptChapter.Nodes[_scriptNodeIndex];
             if (node.Kind == DateScriptNodeKind.Choice)
             {
+                DateAudioEvents.RaiseVoiceCueStopped(_characterId);
                 _phase = DateSequencePhase.WaitingForChoice;
                 _currentScriptChoiceNode = node;
                 SetDateCameraShot(DateCameraShotKind.ChoiceWide);
@@ -614,11 +749,15 @@ namespace JungleMomentum.Player
 
             _phase = DateSequencePhase.OpenerDialogue;
 
+            // Stop any prior line immediately before evaluating the new beat (prevents overlap on fast skips)
+            DateAudioEvents.RaiseVoiceCueStopped(_characterId);
+
             // Crucial rule: even on "You:" lines, [Expression: ...] and [Camera: ...] still drive the
             // heroine's live VRM expression and camera framing while displaying "You" as the speaker!
             VrmCharacterRig rig = ActiveRig;
             if (rig != null)
             {
+                rig.EnsureLipSyncDriver(_characterId);
                 rig.SetDateExpression(node.Expression, 1f);
                 float gestureStrength = node.IsPlayerLine
                     ? 0.45f
@@ -644,10 +783,18 @@ namespace JungleMomentum.Player
                     _runStyleScore,
                     _isReplaySession);
             }
+
+            // Fire Japanese VO + VRM lip sync ONLY on heroine beats with a non-empty VoiceCueId
+            // (never on You: lines or silent action beats)
+            if (!node.IsPlayerLine && !node.IsActionOnly && !string.IsNullOrWhiteSpace(node.VoiceCueId))
+            {
+                DateAudioEvents.RaiseVoiceCueRequested(_characterId, node.VoiceCueId);
+            }
         }
 
         private void CompleteScriptedDate()
         {
+            DateAudioEvents.RaiseVoiceCueStopped(_characterId);
             DateScriptChapter chapter = _activeScriptChapter;
             int chapterDateNum = chapter != null ? chapter.DateNumber : 1;
             int chapterHearts = chapter != null ? Mathf.Clamp(chapter.HeartNumber, 1, 3) : 1;
@@ -712,6 +859,7 @@ namespace JungleMomentum.Player
 
         private void CleanupDateState(bool restoreGameplayHud)
         {
+            DateAudioEvents.RaiseVoiceCueStopped(_characterId);
             TeardownWipeoutRenderStack();
             ZzzWipeoutRenderState.Reset();
             Time.timeScale = 1f;
@@ -744,6 +892,10 @@ namespace JungleMomentum.Player
                 rig.SetDateScenePose(false);
                 rig.SetExpression(VrmExpressionMood.Neutral, 0f);
             }
+
+            if (_stagedDifferentHeroineForDate && restoreGameplayHud && player != null)
+                player.RestoreActiveProfileRig();
+            _stagedDifferentHeroineForDate = false;
 
             if (dateHud != null)
                 dateHud.HideAll();
@@ -830,6 +982,35 @@ namespace JungleMomentum.Player
             dateCameraAnchor.rotation = Quaternion.LookRotation((lookTarget - camPos).normalized, Vector3.up);
         }
 
+        private VrmCharacterRig EnsureRouteHeroineStagedForDate()
+        {
+            TeardownWipeoutRenderStack();
+            if (player == null)
+                return vrmRig;
+
+            string activeId = player.ActiveProfile != null ? player.ActiveProfile.characterId : string.Empty;
+            bool switchingHeroine = !string.Equals(activeId, _characterId, StringComparison.OrdinalIgnoreCase);
+
+            VrmCharacterRig current = player.ActiveVrmRig;
+            if (current != null)
+            {
+                current.SetWipeoutPoseFrozen(false);
+                if (switchingHeroine)
+                    current.SetDateScenePose(false);
+            }
+
+            VrmCharacterRig staged = player.StageHeroineRig(_characterId);
+            if (staged != null)
+            {
+                vrmRig = staged;
+                _stagedDifferentHeroineForDate = switchingHeroine;
+                return staged;
+            }
+
+            _stagedDifferentHeroineForDate = false;
+            return ActiveRig;
+        }
+
         private void ActivateWipeoutRenderStack(VrmCharacterRig rig)
         {
             _mainCam = Camera.main;
@@ -837,12 +1018,15 @@ namespace JungleMomentum.Player
 
             EnsureWipeoutOverlayRig();
 
-            Color accent = DateDialogueData.GetAccentColor(_characterId);
+            string wipeoutId = (player != null && player.ActiveProfile != null && !string.IsNullOrEmpty(player.ActiveProfile.characterId))
+                ? player.ActiveProfile.characterId
+                : _characterId;
+            Color accent = DateDialogueData.GetAccentColor(wipeoutId);
             ZzzWipeoutRenderState.AccentColor = accent;
             ZzzWipeoutRenderState.WipeoutWeight = 1.0f;
 
             // Populate bold slanted Wipeout typography (single-line, zero wrap!)
-            string charUpper = DateDialogueData.GetDisplayName(_characterId).ToUpperInvariant();
+            string charUpper = DateDialogueData.GetDisplayName(wipeoutId).ToUpperInvariant();
             if (_wipeoutBigTitle != null)
                 _wipeoutBigTitle.text = _runIsNewRecord ? "DATE CLEAR! · NEW PB" : "DATE CLEAR!";
             if (_wipeoutCharName != null)
@@ -1107,6 +1291,8 @@ namespace JungleMomentum.Player
         {
             if (dateCameraAnchor == null || player == null) return;
 
+            EnsureDateCameraBinding();
+
             VrmCharacterRig rig = ActiveRig;
             Transform facingRef = rig != null && rig.YawRoot != null ? rig.YawRoot : player.transform;
             Vector3 fwd = facingRef.forward;
@@ -1115,9 +1301,18 @@ namespace JungleMomentum.Player
             fwd.Normalize();
             Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
 
-            Vector3 headPos = rig != null && rig.HeadBone != null
-                ? rig.HeadBone.position
-                : player.transform.position + Vector3.up * 1.48f;
+            Vector3 fallbackHeadPos = player.transform.position + Vector3.up * 1.48f;
+            Vector3 headPos = fallbackHeadPos;
+            if (rig != null && rig.HeadBone != null)
+            {
+                Vector3 liveHead = rig.HeadBone.position;
+                // Guard against stale single-frame bone positions immediately after TeleportAndReset
+                if ((liveHead - player.transform.position).sqrMagnitude <= 6.25f &&
+                    liveHead.y >= player.transform.position.y + 0.85f)
+                {
+                    headPos = liveHead;
+                }
+            }
 
             // Gentle cinematic breathing camera drift so Date Scenes feel alive rather than frozen
             float driftX = Mathf.Sin(_shotElapsed * 0.65f) * 0.035f;
@@ -1157,6 +1352,18 @@ namespace JungleMomentum.Player
                     break;
             }
 
+            // Clear line-of-sight safeguard: keep Date camera in front of any solid collider so rock pillars or undersides never obstruct the heroine
+            Vector3 toCam = desiredPos - lookTarget;
+            float camDist = toCam.magnitude;
+            if (camDist > 0.25f)
+            {
+                int envMask = ~(1 << 2 | 1 << VrmCharacterRig.FirstPersonHiddenLayer | 1 << WipeoutForegroundLayer | 1 << WipeoutGraphicLayer);
+                if (UnityEngine.Physics.SphereCast(lookTarget, 0.14f, toCam / camDist, out RaycastHit hit, camDist - 0.10f, envMask, QueryTriggerInteraction.Ignore))
+                {
+                    desiredPos = lookTarget + (toCam / camDist) * Mathf.Max(0.75f, hit.distance - 0.10f);
+                }
+            }
+
             Quaternion desiredRot = Quaternion.LookRotation((lookTarget - desiredPos).normalized, Vector3.up);
 
             if (!_dateAnchorInitialized)
@@ -1179,6 +1386,7 @@ namespace JungleMomentum.Player
 
             if (dateCamera != null)
             {
+                dateCamera.transform.SetPositionAndRotation(_smoothedAnchorPos, _smoothedAnchorRot);
                 LensSettings lens = dateCamera.Lens;
                 lens.FieldOfView = _smoothedDateFov;
                 lens.Dutch = 0f;

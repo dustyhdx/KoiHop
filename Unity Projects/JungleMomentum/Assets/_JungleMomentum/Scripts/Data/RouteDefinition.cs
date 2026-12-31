@@ -28,6 +28,7 @@ namespace JungleMomentum.Data
         public Vector3 TriggerHalfExtents;
         public Vector3 RespawnPosition;
         public float RespawnYawDeg;
+        public float TriggerYawDeg;
     }
 
     [Serializable]
@@ -35,6 +36,7 @@ namespace JungleMomentum.Data
     {
         public Vector3 TriggerCenter;
         public Vector3 TriggerHalfExtents;
+        public float TriggerYawDeg;
     }
 
     [Serializable]
@@ -69,16 +71,40 @@ namespace JungleMomentum.Data
 
         public bool ContainsPoint(in RouteGateData gate, Vector3 p)
         {
-            return Mathf.Abs(p.x - gate.TriggerCenter.x) <= gate.TriggerHalfExtents.x &&
+            float dx = p.x - gate.TriggerCenter.x;
+            float dz = p.z - gate.TriggerCenter.z;
+            if (Mathf.Abs(gate.TriggerYawDeg) >= 0.001f)
+            {
+                float rad = gate.TriggerYawDeg * Mathf.Deg2Rad;
+                float cosY = Mathf.Cos(rad);
+                float sinY = Mathf.Sin(rad);
+                float lx = dx * cosY - dz * sinY;
+                float lz = dx * sinY + dz * cosY;
+                dx = lx;
+                dz = lz;
+            }
+            return Mathf.Abs(dx) <= gate.TriggerHalfExtents.x &&
                    Mathf.Abs(p.y - gate.TriggerCenter.y) <= gate.TriggerHalfExtents.y &&
-                   Mathf.Abs(p.z - gate.TriggerCenter.z) <= gate.TriggerHalfExtents.z;
+                   Mathf.Abs(dz) <= gate.TriggerHalfExtents.z;
         }
 
         public bool ContainsPoint(in RouteCheckpointData cp, Vector3 p)
         {
-            return Mathf.Abs(p.x - cp.TriggerCenter.x) <= cp.TriggerHalfExtents.x &&
+            float dx = p.x - cp.TriggerCenter.x;
+            float dz = p.z - cp.TriggerCenter.z;
+            if (Mathf.Abs(cp.TriggerYawDeg) >= 0.001f)
+            {
+                float rad = cp.TriggerYawDeg * Mathf.Deg2Rad;
+                float cosY = Mathf.Cos(rad);
+                float sinY = Mathf.Sin(rad);
+                float lx = dx * cosY - dz * sinY;
+                float lz = dx * sinY + dz * cosY;
+                dx = lx;
+                dz = lz;
+            }
+            return Mathf.Abs(dx) <= cp.TriggerHalfExtents.x &&
                    Mathf.Abs(p.y - cp.TriggerCenter.y) <= cp.TriggerHalfExtents.y &&
-                   Mathf.Abs(p.z - cp.TriggerCenter.z) <= cp.TriggerHalfExtents.z;
+                   Mathf.Abs(dz) <= cp.TriggerHalfExtents.z;
         }
     }
 }

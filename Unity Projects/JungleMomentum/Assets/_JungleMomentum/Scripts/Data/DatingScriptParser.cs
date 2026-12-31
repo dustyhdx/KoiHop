@@ -34,6 +34,7 @@ namespace JungleMomentum.Data
     {
         public string Name = string.Empty;
         public string Bio = string.Empty;
+        public string ProfileVoiceCueId = string.Empty;
         public List<string> Tags = new List<string>();
     }
 
@@ -61,6 +62,7 @@ namespace JungleMomentum.Data
         public string FormattedRichText = string.Empty;
         public DateExpressionTag Expression = DateExpressionTag.Neutral;
         public DateCameraTag Camera = DateCameraTag.Medium;
+        public string VoiceCueId = string.Empty;
         public bool IsActionOnly;
 
         // Choice fields
@@ -342,9 +344,16 @@ namespace JungleMomentum.Data
                 // Comment lines (# ...)
                 if (line.StartsWith("#", StringComparison.Ordinal))
                 {
+                    string commentBody = line.Substring(1).Trim();
+                    if (currentDate == null && TryReadKeyValue(commentBody, "ProfileVoice", out string profileVoiceVal))
+                    {
+                        result.Profile.ProfileVoiceCueId = StripOuterQuotes(profileVoiceVal);
+                        continue;
+                    }
+
                     if (currentDate != null && expectingDateSubtitle && string.IsNullOrEmpty(currentDate.Subtitle))
                     {
-                        currentDate.Subtitle = line.Substring(1).Trim();
+                        currentDate.Subtitle = commentBody;
                         expectingDateSubtitle = false;
                     }
                     continue;
@@ -360,6 +369,10 @@ namespace JungleMomentum.Data
                     else if (TryReadKeyValue(line, "Bio", out string bioVal))
                     {
                         result.Profile.Bio = StripOuterQuotes(bioVal);
+                    }
+                    else if (TryReadKeyValue(line, "ProfileVoice", out string profileVoiceInline))
+                    {
+                        result.Profile.ProfileVoiceCueId = StripOuterQuotes(profileVoiceInline);
                     }
                     else if (TryReadKeyValue(line, "Tags", out string tagsVal))
                     {
@@ -577,6 +590,7 @@ namespace JungleMomentum.Data
             node = null;
             DateExpressionTag expr = DateExpressionTag.Neutral;
             DateCameraTag cam = DateCameraTag.Medium;
+            string voiceCueId = string.Empty;
             string remaining = line;
 
             while (true)
@@ -602,6 +616,10 @@ namespace JungleMomentum.Data
                         diagnostics?.Add($"Line {lineNum}: Unknown camera tag '{tagVal}', defaulting to medium.");
                         cam = DateCameraTag.Medium;
                     }
+                }
+                else if (tagKey == "voice")
+                {
+                    voiceCueId = tagVal;
                 }
                 else
                 {
@@ -633,6 +651,7 @@ namespace JungleMomentum.Data
                 FormattedRichText = formatted,
                 Expression = expr,
                 Camera = cam,
+                VoiceCueId = voiceCueId,
                 IsActionOnly = actionOnly,
                 NextNodeIndex = -1
             };
