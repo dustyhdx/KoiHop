@@ -1,6 +1,6 @@
 # Momentum Koi 恋
 
-A Japanese-style dating sim with CS:GO-inspired movement.
+A Japanese-style dating sim with Source Engine inspired movement.
 Clear the parkour, beat your score, get the date.
 
 *Built with agentic AI-assisted development.*
