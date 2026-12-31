@@ -1,0 +1,3 @@
+- **Momentum movement:** bhop, air strafe and chain your way through jungle parkour courses
+- **Dating sim:** finishing courses moves your romance forward / better scorces unlocks new dates
+- **Body-based physics:** each character's upper and lower body proportions change inertia and handling
