@@ -18,4 +18,4 @@ with sync_playwright() as p:
     run = lambda s, r=1: pg.evaluate("([s])=>{const g=game,R=g.r.render;g.r.render=()=>{};for(let i=0;i<s*60;i++)g.tick(1/60);g.r.render=R;g.tick(1/60)}", [s])
     pg.evaluate("game.loop=()=>{}; game.auto=false; game.pr=1; game.r.setPixelRatio(1); game.resize()")
     exec(open(__file__.replace('play.py', 'scenes.py')).read())
-    b.close()
+    pg.context.browser.close()

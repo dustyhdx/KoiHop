@@ -113,7 +113,7 @@ if sc in ('hold', 'hold_port'):
     for name, js in [('app switch (hidden)', "Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden"), ('window blur', "dispatchEvent(new Event('blur'))"), ('phone menu', "game.mode='roam';game.ui.phone(true)"), ('pause', "game.mode='run';game.ui.pause(true)")]:
         pg.evaluate("game.mode='roam';game.input.on=true;document.body.dataset.mode='roam'"); start('feel.arena(false),9'); stick(); T('touchStart', [st1, (1, bx, by)]); a = H2(); pg.evaluate(js); print(name.ljust(20), 'before', a['held'], 'after', H2()); off(); pg.evaluate("document.querySelectorAll('.on').forEach(e=>e.id==='pause'&&e.classList.remove('on')); game.ui.phone(false)")
     pg.evaluate("game.mode='roam';game.input.on=true;document.body.dataset.mode='roam';game.W.arena=feel.keep"); start('feel.keep,0') if False else None; stick(); T('touchStart', [st1, (1, bx, by)]); a = H2(); pg.evaluate("(async()=>{await game.startDate('vexa',1)})()"); print('date'.ljust(20), 'before', a['held'], 'after', H2()); off()
-    pg.evaluate("(async()=>{game.date.end();game.toTown();})()"); start('feel.arena(false),9.5'); pg.evaluate("game.input.touch=false"); pg.keyboard.down('w'); pg.keyboard.down('Space'); go(180, 60); r = res(); print('desktop, W + Space held 3 s: landings', r['land'], 'ticks on ground each', r['ticksPerLanding'])
+    pg.evaluate("(async()=>{game.date.end();game.toTown();})()"); start('feel.arena(false),9.5'); pg.evaluate("game.input.touch=false"); pg.keyboard.down('w'); pg.keyboard.down('Space'); go(180, 60); r = res(); print('desktop, W + Space held 3 s: landings', r['land'], '(want 1)')
 if sc == 'gait':
     # Foot skating, arm/leg pattern, lean into turns, pops between states, and 30 vs 60 fps, on a flat test floor
     feel_boot()
@@ -155,3 +155,65 @@ if sc in ('ingame', 'ingame_port'):  # the bot on Vexa's route with the touch bu
     pg.evaluate("game.enter();document.body.classList.add('touch');game.startRun('vexa')"); time.sleep(1.5); pg.evaluate("game.bot={s:6}")
     for name, js in [('approach', 'game.run.s>108'), ('wall', 'game.st.wallRunning&&game.run.s>120'), ('hop', '!game.st.grounded&&!game.st.wallRunning&&game.run.s>170')]:
         pg.evaluate("(js)=>{const f=new Function('game','return '+js),R=game.post.render;game.post.render=()=>{};for(let i=0;i<3000&&!f(game);i++)game.tick(1/60);for(let i=0;i<8;i++)game.tick(1/60);game.post.render=R;document.querySelector('#k-jump').classList.toggle('down',true);game.tick(1/60)}", js); shot(name)
+
+# ---- PC and touch input ----
+if sc in ('stick', 'stick_port', 'pc', 'modes', 'pcroutes'):
+    import math
+    feel_boot(); pg.evaluate("""async()=>{ feel.save=(await import('./src/store.js')).save; await feel.hero('vexa'); game.enter(); feel.kill=game.W.killed; game.W.killed=()=>false; feel.keep=game.W.arena; const o=game.sim.bind(game); feel.log=[]; game.sim=dt=>{ o(dt); feel.log.push([game.st.grounded,Math.hypot(game.st.vel.x,game.st.vel.z),game.st.vel.y,game.st.pos.y]); };
+      feel.start=(v=0)=>{ const A=feel.arena(false); game.input.clear(); game.W.arena={...A,query:()=>[]}; game.mode='roam'; game.input.on=true; game.place(0,0,0,0); game.st.vel.z=v; game.acc=0; feel.log.length=0; };
+      feel.go=(n,fps=60)=>{ const R=game.post.render; game.post.render=()=>{}; for(let i=0;i<n;i++) game.tick(1/fps); game.post.render=R; };
+      feel.jumps=()=>{ let n=0; for(let i=1;i<feel.log.length;i++) if(feel.log[i-1][0]&&!feel.log[i][0]) n++; return n; };
+      feel.state=()=>({touch:document.body.classList.contains('touch'),jumpBtn:getComputedStyle(document.querySelector('#k-jump')).display!=='none',keys:!!document.querySelector('#keys')&&getComputedStyle(document.querySelector('#keys')).display!=='none',held:Object.keys(game.input.held).length,stick:game.input.stick.id!==null,keysHeld:game.input.keys.size,down:document.querySelectorAll('#pad .down').length}); }""")
+    c = cx.new_cdp_session(pg); W, H = size['width'], size['height']; sx, sy = (95, H - 160) if W < 500 else (170, H - 150)
+    T = lambda kind, pts: c.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y, 'id': i} for i, x, y in pts]}); go = lambda n, f=60: pg.evaluate(f'feel.go({n},{f})')
+    def start(v=0): [pg.keyboard.up(k) for k in ('w', 'ShiftLeft', 'Space')]; pg.evaluate(f'feel.start({v})'); go(1)
+    bx, by = pg.evaluate("(()=>{document.body.classList.add('touch');const r=document.querySelector('#k-jump').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()")
+if sc in ('stick', 'stick_port'):
+    B = lambda: pg.evaluate("(()=>{const r=document.querySelector('#stick').getBoundingClientRect(),n=document.querySelector('#nub').getBoundingClientRect(),s=game.input.stick;return {x:r.x+r.width/2,y:r.y+r.height/2,nx:n.x+n.width/2-r.x-r.width/2,ny:n.y+n.height/2-r.y-r.height/2,sx:s.x,sy:s.y,on:s.id!==null}})()")
+    start(); T('touchStart', [(0, sx, sy)]); b0 = B(); worst = 0; dirs = 0; print('base at', (b0['x'], b0['y']), 'finger landed at', (sx, sy))
+    def far(a, d, extra=()):
+        T('touchMove', [(0, sx + d * math.cos(a), sy - d * math.sin(a)), *extra]); b = B(); return b, max(abs(b['x'] - b0['x']), abs(b['y'] - b0['y'])), abs(math.hypot(b['nx'], b['ny']) - 58), abs(math.atan2(math.sin(math.atan2(b['sy'], b['sx']) - a), math.cos(math.atan2(b['sy'], b['sx']) - a))), math.hypot(b['sx'], b['sy'])
+    for k in range(8):
+        for d in (70, 130, 260): b, s, kn, da, m = far(k * math.pi / 4, d); worst = max(worst, s); dirs += s == 0 and kn < 0.6 and da < 0.01 and abs(m - 1) < 0.001
+    print(f'8 directions x 3 distances past the ring: {dirs} of 24 locked, knob on the ring, right direction, full strength; base moved {worst} px')
+    w = 0; e = 0
+    for i in range(72): b, s, kn, da, m = far(i * math.pi / 12, 200 + 60 * math.sin(i)); w = max(w, s); e = max(e, da)
+    print(f'3 circles far outside: base moved {w} px, direction error at most {math.degrees(e):.2f} deg')
+    T('touchStart', [(0, sx, sy - 200), (1, bx, by)]); w = 0
+    for i in range(24): b, s, *_ = far(math.pi / 2, 200, [(1, bx - 9 * i, by - 4 * i)]); w = max(w, s, abs(b['sx']) + abs(b['sy'] - 1))
+    print('jump finger dragged across towards the stick: stick or base changed by', round(w, 4), '| camera turned', pg.evaluate('game.input.dx!==0'))
+    pg.evaluate("(()=>{window.scrollTo(0,120);document.documentElement.scrollTop=90;document.body.scrollTop=90;dispatchEvent(new Event('scroll'))})()"); b = B(); print('page scroll attempt: base moved', max(abs(b['x'] - b0['x']), abs(b['y'] - b0['y'])), 'px')
+    for dh in (-60, 0): pg.set_viewport_size({'width': W, 'height': H + dh}); time.sleep(.3); b = B(); print(f'viewport {dh or "back to 0"} px high (Safari bars): base moved', max(abs(b['x'] - b0['x']), abs(b['y'] - b0['y'])), 'px, still held', b['on'])
+    T('touchCancel', []); print('touchcancel: held', B()['on'], 'knob', B()['nx'], B()['ny'])
+    for name, js in [('pause', "game.mode='run';game.ui.pause(true)"), ('app switch', "Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden")]:
+        pg.evaluate("game.mode='pause';game.ui.pause(false)"); start(); T('touchStart', [(0, sx, sy)]); T('touchMove', [(0, sx + 90, sy)]); a = B()['on']; pg.evaluate(js); print(name + ':', 'held before', a, 'after', B()['on']); T('touchCancel', [])
+if sc == 'pc':
+    pg.keyboard.press('KeyQ'); start(9.5); pg.keyboard.down('w'); pg.keyboard.down('ShiftLeft'); pg.keyboard.down('Space')
+    for i in range(50): pg.keyboard.down('Space'); go(6)
+    print('Space held 5 s with key repeat: jumps', pg.evaluate('feel.jumps()'), '(want 1)')
+    for i in range(20): pg.evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' ',repeat:false}))"); go(6)
+    print('20 more keydowns not marked as repeats, key never released: jumps', pg.evaluate('feel.jumps()'), '(want 1)'); pg.keyboard.up('Space')
+    for bh in ('true', 'false'): pg.evaluate(f'feel.save.set.bhop={bh}'); start(9.5); pg.keyboard.down('w'); pg.keyboard.down('Space'); go(180); print(f'Auto bhop setting {bh}, Space held 3 s: jumps', pg.evaluate('feel.jumps()')); pg.keyboard.up('Space')
+    pg.evaluate('feel.save.set.bhop=true')
+    # one real press per landing, early or late by a set time (negative = before touching down)
+    for ms in (-100, -60, -40, -20, 0, 33, 67, 100, 150):
+        start(10.2); pg.keyboard.down('w'); pg.keyboard.down('ShiftLeft'); go(2); pg.keyboard.press('Space'); go(1); hops = 0
+        for k in range(6):
+            f = pg.evaluate("(()=>{const s=game.st;const g=22*game.mods.gravity;return s.grounded?0:(s.vel.y+Math.sqrt(s.vel.y**2+2*g*s.pos.y))/g})()"); n = round((f + ms / 1000) * 60); go(max(0, n)); pg.keyboard.press('Space'); go(max(1, round(-ms / 1000 * 60) + 2)); hops += not pg.evaluate('game.st.grounded')
+        L = pg.evaluate("(()=>{const L=feel.log,g=[];let n=0;for(let i=1;i<L.length;i++){if(L[i][0])n++;else if(n){g.push(n);n=0}}return {ground:g.slice(1),v:Math.min(...L.slice(20).map(q=>q[1]))}})()"); print(f'press {ms:+4d} ms from landing: {hops} of 6 hops, physics steps on the ground {L["ground"]}, lowest speed {L["v"]:.2f}')
+if sc == 'modes':
+    S = lambda n: print(n.ljust(44), pg.evaluate('feel.state()'))
+    start(9); T('touchStart', [(0, sx, sy)]); T('touchMove', [(0, sx, sy - 90)]); T('touchStart', [(0, sx, sy - 90), (1, bx, by)]); go(20); S('touch: stick and jump held')
+    pg.keyboard.down('w'); go(1); S('key W while both fingers are down'); T('touchMove', [(0, sx, sy - 60), (1, bx - 30, by)]); go(10); S('  old fingers still moving'); T('touchCancel', []); pg.keyboard.down('ShiftLeft'); go(30); print('   running on keys at', pg.evaluate('+Math.hypot(game.st.vel.x,game.st.vel.z).toFixed(1)'))
+    T('touchStart', [(0, sx, sy)]); go(1); S('touch again while W is still down'); T('touchEnd', []); go(60); print('   speed after letting go', pg.evaluate('+Math.hypot(game.st.vel.x,game.st.vel.z).toFixed(1)')); pg.keyboard.up('w'); pg.keyboard.up('ShiftLeft')
+    pg.evaluate("for(const t of ['mousemove','mousedown','mouseup'])document.querySelector('#pad').dispatchEvent(new MouseEvent(t,{bubbles:true,clientX:200,clientY:200,movementX:9}))"); S('fake mouse events right after the touch'); pg.touchscreen.tap(400, 120); S('real tap with its own fake mouse events')
+    time.sleep(1.1); pg.mouse.move(300, 200); pg.mouse.move(340, 220); S('real mouse moved'); pg.evaluate("game.ui.phone(true);game.ui.settings()"); vis = lambda: pg.evaluate("(()=>{const e=document.querySelector('#s-bhop').closest('label');return getComputedStyle(e).display!=='none'})()"); a = vis(); pg.touchscreen.tap(5, 5); print('Auto bhop toggle visible: PC', a, '| mobile', vis()); pg.evaluate("game.ui.phone(false)")
+    pg.keyboard.press('KeyQ'); pg.evaluate('game.time+=0'); shot('pc')
+if sc == 'pcroutes':
+    # The bot steers; every jump is one real Space press through the browser's key events: down, held 90 ms, up
+    print(pg.evaluate("""async()=>{ const {botInput}=await import('./src/bot.js'), out=[]; game.W.arena=feel.keep; game.W.killed=feel.kill; const read=game.input.read.bind(game.input); feel.save.set.bhop=true; const key=t=>dispatchEvent(new KeyboardEvent(t,{code:'Space',key:' '}));
+      for(const plain of (feel.only?[true]:[true,false])) for(const id of (feel.only||['solana','kora','vexa','lumi'])){ await game.startRun(id); const mem={s:game.route.startS,plain}; let held=0,wait=0,n=0; game.input.read=st=>{ if(held>0&&--held===0){key('keyup');wait=6;} else if(wait>0)wait--; const b=botInput(st,game.route,mem); game.yaw=st.yaw; if(b.jump&&!held&&!wait){key('keydown');held=11;n++;} const k=read(st); return {...b,jump:k.jump,buffer:k.buffer}; };
+        const R=game.post.render; game.post.render=()=>{}; for(let i=0;i<60*150&&!game.finish;i++) game.tick(1/60); game.post.render=R; game.input.read=read; key('keyup'); out.push(`${id.padEnd(7)} ${plain?'run and jump only':'with slides     '} ${game.finish?'finished '+game.run.t.toFixed(1)+' s':'NOT FINISHED'}, falls ${game.run.falls}, ${game.finish?'':'at '+game.run.s+' h '+(game.st.pos.y-game.route.path.at(game.run.s).y).toFixed(2)+', '}${n} Space presses, mode ${document.body.classList.contains('touch')?'mobile':'PC'}, stars ${game.finish?.got}, score ${game.style.score}`); game.toTown(); }
+      return out.join('\\n'); }"""))
+if sc == 'pcview':  # keyboard hints in roam and on a route
+    pg.keyboard.press('KeyQ'); pg.evaluate("game.enter()"); pg.keyboard.press('KeyQ'); run(1); shot('roam'); pg.evaluate("game.startRun('solana')"); time.sleep(1.5); pg.evaluate("game.bot={s:6}"); run(4); shot('run')

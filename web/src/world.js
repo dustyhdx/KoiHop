@@ -46,11 +46,11 @@ export const ROUTES = {
   solana: {
     name: 'Convent Cliffs', place: 'From the convent to the seawall', width: 11, surface: 'stone', par: 60, two: 88, style: 2100,
     points: [[-212, 214, 98], [-196, 182, 95], [-206, 140, 84], [-250, 96, 72], [-268, 44, 60], [-244, -8, 50], [-196, -36, 42], [-150, -30, 34], [-128, -66, 26], [-152, -112, 18], [-146, -152, 11], [-108, -180, 7], [-52, -186, 6.5]],
-    feats: [['drop', 118, 6], ['jump', 172, 6], ['lintel', 214], ['wall', 262, 18], ['drop', 330, 7], ['pole', 378, 12], ['lintel', 430], ['jump', 470, 6], ['drop', 512, 5]],
+    feats: [['drop', 118, 6], ['jump', 172, 6], ['lintel', 214], ['wall', 262, 18], ['drop', 330, 7], ['pole', 378, 10], ['lintel', 430], ['jump', 470, 6], ['drop', 512, 5]],
     stages: ['Bell Court', 'Cloister Steps', 'Gull Gallery', 'Vesper Bends', 'Harbour Run'],
   },
   kora: {
-    name: 'Pasture Dash', place: 'High pastures down to Millpond Park', width: 13, surface: 'dirt', par: 58, two: 84, style: 2600,
+    name: 'Pasture Dash', place: 'High pastures down to Millpond Park', width: 13, surface: 'dirt', par: 58, two: 84, style: 2100,
     points: [[52, 246, 80], [104, 236, 74], [158, 250, 68], [206, 222, 60], [200, 168, 52], [150, 142, 45], [140, 92, 39], [182, 52, 34], [206, 4, 28], [172, -40, 22], [126, -52, 18], [112, -92, 13], [84, -126, 9]],
     feats: [['jump', 88, 8], ['pole', 158, 12], ['jump', 226, 8], ['drop', 282, 5], ['wall', 340, 18], ['jump', 410, 8], ['pole', 462, 12], ['jump', 520, 8]],
     stages: ['Cloud Pasture', 'Orchard Turn', 'Willow Hollow', 'Mill Race', 'Millpond'],

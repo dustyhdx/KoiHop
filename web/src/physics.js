@@ -184,14 +184,14 @@ function nearestPole(p, poles) {
   return best;
 }
 
-// input: {fwd, right, jump, crouch, sprint, leanL, leanR, interact}; jump and interact are edge presses.
+// input: {fwd, right, jump, crouch, sprint, leanL, leanR, interact}; jump and interact are edge presses. buffer: optional, seconds this jump press may wait for the ground.
 export function step(st, input, arena, rawDt = DT, m = DEFAULT_MODS) {
   const dt = clamp(rawDt, 0.0001, 0.05), v = st.vel, ev = { impact: 0, gravity: 0 };
   const boxes = near(arena, st.pos.x, st.pos.z);
   st.slideCd = max(0, st.slideCd - dt); if (!st.sliding) st.slideFresh = min(1, st.slideFresh + dt / FEEL.slideFresh); st.wallCd = max(0, st.wallCd - dt);
   st.poleCd = max(0, st.poleCd - dt); st.slingshot = max(0, st.slingshot - dt);
   st.fovPulse *= exp(-7.5 * dt); if (st.fovPulse < 0.05) st.fovPulse = 0;
-  st.buffer = input.jump ? K.Buffer : max(0, st.buffer - dt);
+  st.buffer = input.jump ? input.buffer ?? K.Buffer : max(0, st.buffer - dt);
   st.coyote = st.grounded ? K.Coyote : max(0, st.coyote - dt);
 
   const sy = sin(st.yaw), cy = cos(st.yaw);

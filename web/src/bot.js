@@ -11,7 +11,7 @@ export function botInput(st, route, mem) {
   if (inWall) yaw = gap.yaw + (st.wallRunning ? 0 : 0.10 * mem.side);
   else if (gap && n.s > gap.s - 6) { const q = P.at(gap.s + gap.len + 5); yaw = Math.atan2(q.x - st.pos.x, q.z - st.pos.z); }
   const d = Math.atan2(Math.sin(yaw - st.yaw), Math.cos(yaw - st.yaw)); st.yaw += clamp(d, -0.07, 0.07);
-  st.pitch = 0.32;
+  st.pitch = mem.pitch ?? 0.34; // touch never aims lower than this at poles; a PC camera held level gives 0.08
   // Safe speed from the sharpest bend ahead
   let vmax = 34; for (let k = 4; k < 12 + v * 1.1; k += 4) { const b = Math.abs(Math.sin(P.yaw(n.s + k + 6, 4) - P.yaw(n.s + k - 6, 4))) / 12; vmax = Math.min(vmax, Math.sqrt(9 / Math.max(b, 0.004)) + k * 0.35); }
   if (gap && gap.t !== 'pole') vmax = Math.min(vmax, 21);
