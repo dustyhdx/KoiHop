@@ -52,7 +52,7 @@ Bunny hopping with air strafing is meant to be the fastest way to travel. Slides
 | Air pose: squash, sprinter arm swing, long legs, strut, soft landing | `airPose()`, `arm()`, `airStep()` and `AIR` (arm angles per heroine) in `src/hero.js`, steered by vertical speed and `landIn()` in `src/game.js` |
 | Step rate and stride | `GAIT` in `src/hero.js` (never above `top`, 3.5 steps per second) |
 | Relaxed standing arms per heroine | `IDLE` in `src/hero.js` |
-| Zoom distances, zoom speed, mobile follow camera | `CAM` in `src/game.js` |
+| Zoom distances and zoom speed | `CAM` in `src/game.js` |
 | Hold to hop (touch button only), touch strafe strength | `read()` in `src/input.js` |
 | PC jump buffer, 50 ms | `PC_BUFFER` in `src/input.js` (touch uses `K.Buffer`, 120 ms) |
 | Mobile or PC: first guess and switching | `guess()`, `finger`, `mouse`, `setTouch()` in `src/input.js` |
@@ -62,7 +62,7 @@ Bunny hopping with air strafing is meant to be the fastest way to travel. Slides
 Animation only reads physics. During wall runs her model is drawn up to 1.2 m closer to the wall than her physics position so hand and feet reach it.
 In her model space +X is her LEFT, the opposite of Unity, so lean and roll signs copied from the C# must be flipped.
 
-On mobile the camera direction (`yaw`) and the steering direction (`frame`) are separate. Drag turns both, the follow camera only turns `yaw`, so it can never change strafe speed. On PC they are always the same.
+A follow camera that turned while the player was dragging was tried and removed: it fights the thumb during air strafes.
 
 Checks: `node tools/feel.mjs` (balance table), `node tools/bot.mjs` (routes and checkpoint restarts, `PLAIN=1` without speed slides), and
 `tools/play.py` with `wallside`, `gait`, `hold`, `hold_port`, `stick`, `stick_port`, `pc`, `modes`, `pcroutes`, `poses`, `ingame`, `pcview`, `air`, `airlong`, `airclose`, `aircheck`, `steps`, `stepsfps`, `idle`, `walk`, `strafe`, `camera`, `shots`, `shots_port`, `auto`. Set `URL=` to compare with an older build on another port.
