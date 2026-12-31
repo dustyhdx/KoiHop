@@ -49,6 +49,7 @@ Bunny hopping with air strafing is meant to be the fastest way to travel. Slides
 | --- | --- |
 | Slide boost, friction, freshness, downhill pull and cap, wall gain, air pickup | `FEEL` at the top of `src/physics.js` (`FEEL.on = false` gives the plain C# rules, which `tools/parity.mjs` uses) |
 | How fast she blends into each animation state | `BLEND` at the top of `src/hero.js` |
+| Air pose: squash, arm swing, stretch, strut, soft landing | `airPose()`, `airStep()` and `AIR` (arm spread per heroine) in `src/hero.js`, steered by vertical speed and `landIn()` in `src/game.js` |
 | Hold to hop (touch button only), touch strafe strength | `read()` in `src/input.js` |
 | PC jump buffer, 50 ms | `PC_BUFFER` in `src/input.js` (touch uses `K.Buffer`, 120 ms) |
 | Mobile or PC: first guess and switching | `guess()`, `finger`, `mouse`, `setTouch()` in `src/input.js` |
@@ -59,5 +60,5 @@ Animation only reads physics. During wall runs her model is drawn up to 1.2 m cl
 In her model space +X is her LEFT, the opposite of Unity, so lean and roll signs copied from the C# must be flipped.
 
 Checks: `node tools/feel.mjs` (balance table), `node tools/bot.mjs` (routes and checkpoint restarts, `PLAIN=1` without speed slides), and
-`tools/play.py` with `wallside`, `gait`, `hold`, `hold_port`, `stick`, `stick_port`, `pc`, `modes`, `pcroutes`, `poses`, `ingame`, `pcview`.
+`tools/play.py` with `wallside`, `gait`, `hold`, `hold_port`, `stick`, `stick_port`, `pc`, `modes`, `pcroutes`, `poses`, `ingame`, `pcview`, `air`, `airlong`, `airclose`, `aircheck`.
 `PC=1 node tools/bot.mjs` holds the camera level at poles like a PC player. `python3 tools/devices.py` checks the first guess on different devices.

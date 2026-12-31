@@ -14,7 +14,10 @@ const soft = x => (x + Math.sqrt(x * x + 0.05)) / 2; // max(0, x) without the co
 // Critically damped step, solved exactly, so motion is the same at 30, 60 or 120 fps
 const ease = (o, k, to, w, dt) => { const d = o[k] - to, v = o['_' + k] || 0, e = exp(-w * dt), t = (v + w * d) * dt; o['_' + k] = (v - w * t) * e; o[k] = to + (d + t) * e; };
 // How quickly she blends INTO each state (higher is snappier)
-export const BLEND = { idle: 11, run: 20, air: 18, slide: 17, wall: 19, kick: 20, pole: 16 };
+const mix = (a, b, t) => a + (b - a) * t;
+// Arm spread in radians, overhead and in the strut: clear of Solana's veil, Kora's horns and ears, Vexa's twin tails
+export const AIR = { solana: { up: 0.42, open: 0.8 }, kora: { up: 0.54, open: 0.8 }, vexa: { up: 0.38, open: 0.8 }, lumi: { up: 0.32, open: 0.8 } };
+export const BLEND = { idle: 11, run: 20, air: 24, slide: 17, wall: 19, kick: 20, pole: 16 };
 const BONES = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot'];
 const FINGERS = []; for (const s of ['left', 'right']) for (const f of ['Index', 'Middle', 'Ring', 'Little']) for (const j of ['Proximal', 'Intermediate', 'Distal']) FINGERS.push([s, f, j]);
 export const EXPR = { neutral: {}, smile: { happy: 0.45, relaxed: 0.25 }, smirk: { relaxed: 0.55, happy: 0.12 }, annoyed: { angry: 0.6 }, blush: { happy: 0.3, relaxed: 0.35 }, surprised: { surprised: 0.75 }, soft: { relaxed: 0.75 }, spacey: { relaxed: 0.25, surprised: 0.12 }, sad: { sad: 0.6 } };
@@ -40,7 +43,7 @@ export class Hero {
     vrm.scene.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.receiveShadow = false; for (const m of [].concat(o.material)) if (m.isMToonMaterial) { if (m.outlineWidthFactor) m.outlineWidthFactor = min(m.outlineWidthFactor, 0.0016); m.giEqualizationFactor = 0.85; m.parametricRimColorFactor?.set('#ffe9d0').multiplyScalar(0.22); m.parametricRimFresnelPowerFactor = 3.2; m.parametricRimLiftFactor = 0.04; const nm = m.name || ''; if (/SKIN|FACE/i.test(nm) && !/Mouth|Brow|Eye/i.test(nm)) { m.shadeColorFactor?.setRGB(0.98, 0.70, 0.62); m.shadingToonyFactor = 0.72; m.shadingShiftFactor = -0.08; } else if (/CLOTH|Kora_|Solana_/i.test(nm) && Hero.weave) { m.normalMap = Hero.weave; m.normalScale?.set(0.22, 0.22); m.normalMap.needsUpdate = true; } mask(m); } } });
     this.accessories(atmo);
     const sb = vrm.springBoneManager; this.springs = []; vrm.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.isMToonMaterial) mask(m); }); if (sb) for (const j of sb.joints) { j.center = vrm.scene; const g = j.settings.gravityDir.clone().multiplyScalar(j.settings.gravityPower); this.springs.push([j, g, /skirt/i.test(j.bone.name) ? 0.22 : /bust/i.test(j.bone.name) ? 0.1 : id === 'solana' ? 0.12 : 1]); j.settings.dragForce = max(j.settings.dragForce, 0.4); if (id === 'solana' && /hair/i.test(j.bone.name)) { j.settings.stiffness = max(j.settings.stiffness, 3.5); j.settings.dragForce = 0.8; } }
-    this.look = new THREE.Object3D(); vrm.lookAt && (vrm.lookAt.target = this.look); this.phase = 0; this.yaw = 0; this.lean = 0; this.t = Math.random() * 9; this.blinkT = 2; this.expr = {}; this.mouth = 0; this.landT = 9; this.poleT = this.kickT = this.dip = this.dipIn = this.legLead = this.up = this.v = this.crouch = this.wallShift = this.wallGap = this.stretch = this.hand = this.pitch = this.roll = 0; this.lead = this.legLead = this.wallAt = this.wallTo = 1; this.state = 'idle'; this.w = { idle: 1, run: 0, air: 0, slide: 0, wall: 0, kick: 0, pole: 0 }; this.mix = new Float32Array(BONES.length * 4); this.sum = { hipDY: 0, hipDZ: 0, curl: 0, pitch: 0, roll: 0 }; this.te = new THREE.Euler(); this.tq = new THREE.Quaternion(); this.leg = this.b.leftLowerLeg.position.length() + this.b.leftFoot.position.length(); this.gesture = null; this.vel = new THREE.Vector3(); this.wq = new THREE.Quaternion(); this.mode = 'move'; this.warm = 6;
+    this.look = new THREE.Object3D(); vrm.lookAt && (vrm.lookAt.target = this.look); this.phase = 0; this.yaw = 0; this.lean = 0; this.t = Math.random() * 9; this.blinkT = 2; this.expr = {}; this.mouth = 0; this.landT = 9; this.poleT = this.kickT = this.dip = this.dipIn = this.legLead = this.airC = this.airX = this.airP = this.airS = this.airT = this.v = this.crouch = this.wallShift = this.wallGap = this.stretch = this.hand = this.pitch = this.roll = 0; this.lead = this.legLead = this.wallAt = this.wallTo = 1; this.state = 'idle'; this.w = { idle: 1, run: 0, air: 0, slide: 0, wall: 0, kick: 0, pole: 0 }; this.mix = new Float32Array(BONES.length * 4); this.sum = { hipDY: 0, hipDZ: 0, curl: 0, pitch: 0, roll: 0 }; this.te = new THREE.Euler(); this.tq = new THREE.Quaternion(); this.airF = 0.3; this.airO = 0.45; this.vj = null; for (const k of ['airC', 'airF']) this['_' + k] = 0; this.jumpMul = modifiers(this.p).jump; this.gravMul = modifiers(this.p).gravity; this.top = clamp01((this.p.upperTorsoMass - 0.6) / 1.4); this.low = clamp01((this.p.glutealMass - 0.6) / 1.4); this.armQ = { left: new THREE.Quaternion(), right: new THREE.Quaternion() }; this.tv = new THREE.Vector3(); this.tx = new THREE.Vector3(); this.tz = new THREE.Vector3(0, 0, 1); this.leg = this.b.leftLowerLeg.position.length() + this.b.leftFoot.position.length(); this.gesture = null; this.vel = new THREE.Vector3(); this.wq = new THREE.Quaternion(); this.mode = 'move'; this.warm = 6;
   }
   // Extras that Unity adds outside the VRM: Solana's veil and cross; Kora's horns, ears, bell and tail
   accessories(atmo) {
@@ -57,13 +60,14 @@ export class Hero {
   P(n, x, y = 0, z = 0) { const q = this.pose[n]; if (q) { q[0] = x; q[1] = y; q[2] = z; } }
   both(n, x, y = 0, z = 0) { this.P('left' + n, x, y, z); this.P('right' + n, x, -y, -z); }
   rest() { // relaxed standing
+    this.armQ.left.use = this.armQ.right.use = false;
     const b = sin(this.t * 1.6); this.hipDY = -0.006 + b * 0.003; this.hipDZ = 0; this.P('hips', 0, 0.04, 0); this.P('spine', 0.02 + b * 0.012); this.P('chest', 0.01 + b * 0.016); this.P('upperChest', 0); this.P('neck', 0.02); this.P('head', 0.0, 0, 0.02);
     this.both('Shoulder', 0, 0, -0.04 - b * 0.012); this.both('UpperArm', 0.06, 0, -1.26 + b * 0.012); this.both('LowerArm', 0, -0.22, 0); this.both('Hand', 0, 0, -0.04); this.both('UpperLeg', -0.02, 0, 0.045); this.both('LowerLeg', 0.05); this.both('Foot', -0.02, 0.1, -0.03); this.curl = 0.28;
   }
   // Pose signs: she faces her local +Z, so local +X is her LEFT (Unity's is her right). Positive roll and spine z tip her to her right.
   update(dt, st, dm, camYaw, ctx = {}) {
     this.t += dt; this.dm = st ? dm : null; let a = 1;
-    if (st) { this.drive(dt, st, ctx.ev || {}); this.hand = min(1, this.hand + dt / 0.35); a = this.hand >= 1 ? 1 : 1 - (1 - this.hand * this.hand) * exp(-10 * dt); }
+    if (st) { this.drive(dt, st, ctx.ev || {}, ctx.land); this.hand = min(1, this.hand + dt / 0.35); a = this.hand >= 1 ? 1 : 1 - (1 - this.hand * this.hand) * exp(-10 * dt); }
     else { this.hand = 0; this.rest(); if (this.mode === 'sit') this.sit(); else this.idle(); this.roll = this.pitch = 0; this.gather(1, true); a = 1 - exp(-6 * dt); }
     const m = this.mix, q = this.tq; BONES.forEach((n, i) => { if (!this.b[n]) return; const j = i * 4; q.set(m[j], m[j + 1], m[j + 2], m[j + 3]).normalize(); if (a >= 1) this.b[n].quaternion.copy(q); else this.b[n].quaternion.slerp(q, a); });
     const H = this.b.hips, S = this.squash; H.position.y += (this.hipY + this.sum.hipDY - H.position.y) * a; H.position.z += (this.sum.hipDZ - H.position.z) * a; for (const [o, s] of this.fingers) o.rotation.z += ((s === 'left' ? -1 : 1) * this.sum.curl * 1.1 - o.rotation.z) * a;
@@ -73,13 +77,13 @@ export class Hero {
     this.vrm.update(min(dt, 1 / 30)); if (this.warm > 0 && --this.warm === 0) this.vrm.springBoneManager?.reset();
   }
   // Turns the physics state into smooth blend weights. Only reads physics, never writes it.
-  drive(dt, st, ev) {
+  drive(dt, st, ev, land) {
     const v = hSpeed(st.vel), W = this.w; ease(this, 'v', v, 14, dt);
     // Heading and lean: she turns towards where she is going and leans into it
     const head = v > 0.8 ? Math.atan2(st.vel.x, st.vel.z) : this.yaw, d = Math.atan2(sin(head - this.yaw), cos(head - this.yaw)), most = this.turn * dt; this.yaw += clamp(d * (1 - exp(-14 * dt)), -most, most); ease(this, 'lean', clamp(clamp(d * 14, -this.turn, this.turn) * min(v, 16) * 0.012, -0.42, 0.42), 12, dt);
     // Landing squash: an impulse that rises and fades smoothly. A hop gets a short one that runs straight into the next jump.
-    this.landT += dt; const hop = ev.jump && (ev.landed || this.landT < 0.06); if (ev.landed) { const q = 0.35 + 0.65 * clamp01(ev.impact / 16); this.landT = 0; this.dipIn += q * 2.72; } if (hop) this.dipIn *= 0.5; if (ev.jump) this.lead = -this.lead;
-    const f = exp(-15 * dt); this.dip = (this.dip + this.dipIn * 15 * dt) * f; this.dipIn *= f; ease(this, 'legLead', this.lead, 13, dt); ease(this, 'up', clamp(st.vel.y / 9, -1, 1), 16, dt);
+    this.landT += dt; const hop = ev.jump && (ev.landed || this.landT < 0.06); if (ev.landed) { const q = 0.35 + 0.65 * clamp01(ev.impact / 16); this.landT = 0; this.dipIn += q * 2.72; } if (hop) this.dipIn *= 0.5;
+    const f = exp(-15 * dt); this.dip = (this.dip + this.dipIn * 15 * dt) * f; this.dipIn *= f; this.airDrive(dt, st, ev, land);
     this.poleT = ev.pole ? 0.5 : max(0, this.poleT - dt); this.kickT = ev.wallJump ? 0.3 : st.wallRunning ? 0 : max(0, this.kickT - dt);
     // Which side the wall is on, from HER heading (the camera may look elsewhere). Physics' wallN points from the wall to her.
     if (st.wallRunning) { const s = cos(head) * st.wallN.x - sin(head) * st.wallN.z < 0 ? 1 : -1; if (W.wall < 0.05) { this.wallAt = s; this._wallAt = 0; } this.wallTo = s; this.wallGap = clamp((st.wallN.d ?? 0.6) - 0.2, 0, 1.2); } ease(this, 'wallAt', this.wallTo, 14, dt); ease(this, 'wallShift', st.wallRunning ? this.wallGap : 0, 12, dt);
@@ -91,10 +95,10 @@ export class Hero {
     this.gather(0); for (const n in BLEND) if (W[n] > 0.0005) { this.rest(); this.roll = this.pitch = 0; this[n + 'Pose'](run, fast, A); this.follow(n); this.gather(W[n] / sum); }
   }
   // Adds one pose to the blend
-  gather(w, only) { const m = this.mix, S = this.sum, e = this.te, q = this.tq; if (!w || only) { m.fill(0); S.hipDY = S.hipDZ = S.curl = S.pitch = S.roll = 0; if (!w) return; } BONES.forEach((n, i) => { const p = this.pose[n]; if (!p) return; q.setFromEuler(e.set(p[0], p[1], p[2])); const j = i * 4; m[j] += q.x * w; m[j + 1] += q.y * w; m[j + 2] += q.z * w; m[j + 3] += q.w * w; }); for (const k in S) S[k] += this[k] * w; }
+  gather(w, only) { const m = this.mix, S = this.sum, e = this.te, q = this.tq; if (!w || only) { m.fill(0); S.hipDY = S.hipDZ = S.curl = S.pitch = S.roll = 0; if (!w) return; } BONES.forEach((n, i) => { const p = this.pose[n]; if (!p) return; const f = n === 'leftUpperArm' ? this.armQ.left : n === 'rightUpperArm' ? this.armQ.right : null; if (f?.use) q.copy(f); else q.setFromEuler(e.set(p[0], p[1], p[2])); const j = i * 4; m[j] += q.x * w; m[j + 1] += q.y * w; m[j + 2] += q.z * w; m[j + 3] += q.w * w; }); for (const k in S) S[k] += this[k] * w; }
   // Landing squash, crouch and body-mass follow-through on top of any pose
   follow(n) {
-    const B = this.pose, q = (n === 'run' || n === 'idle' || n === 'air' ? this.dip : 0) + (n === 'run' || n === 'idle' ? this.crouch * 0.95 : 0); if (q > 0.001) { this.hipDY -= 0.24 * q; for (const s of ['left', 'right']) { B[s + 'UpperLeg'][0] -= 0.7 * q; B[s + 'LowerLeg'][0] += 1.15 * q; B[s + 'Foot'][0] -= 0.4 * q; } B.spine[0] += 0.22 * q; }
+    const B = this.pose, q = (n === 'run' || n === 'idle' ? this.dip : 0) + (n === 'run' || n === 'idle' ? this.crouch * 0.95 : 0); if (q > 0.001) { this.hipDY -= 0.24 * q; for (const s of ['left', 'right']) { B[s + 'UpperLeg'][0] -= 0.7 * q; B[s + 'LowerLeg'][0] += 1.15 * q; B[s + 'Foot'][0] -= 0.4 * q; } B.spine[0] += 0.22 * q; }
     const dm = this.dm; if (!dm) return; const r = this.yaw, u = dm.su.o, l = dm.sl.o, f = o => o.x * sin(r) + o.z * cos(r), c = o => o.x * cos(r) - o.z * sin(r); B.chest[0] += clamp(f(u) * 0.22 - u.y * 0.12, -0.2, 0.2); B.chest[2] += clamp(c(u) * 0.24, -0.2, 0.2); B.hips[2] -= clamp(c(l) * 0.2, -0.16, 0.16); B.hips[0] -= clamp(f(l) * 0.14, -0.12, 0.12);
   }
   idlePose() { this.idle(); }
@@ -107,8 +111,32 @@ export class Hero {
   // Pushes off with the leg nearest the wall
   kickPose() { const w = this.wallAt; this.roll = -w * 0.2; this.pitch = 0.16; this.P('spine', 0.06, 0, -w * 0.08); this.P('chest', 0.04, 0, -w * 0.08); this.P('head', -0.06, 0, w * 0.12); for (const [n, m, k] of [['left', 1, (1 - w) / 2], ['right', -1, (1 + w) / 2]]) { const near = clamp01(k), far = 1 - near; this.P(n + 'UpperLeg', near * 0.42 + far * -1.15, 0, m * near * 0.42); this.P(n + 'LowerLeg', near * 0.12 + far * 1.4); this.P(n + 'Foot', 0.45); this.P(n + 'UpperArm', near * -0.7 + far * 0.25, 0, m * (near * -0.5 + far * -0.3)); this.P(n + 'LowerArm', 0, m * -0.45); } this.curl = 0.1; }
   polePose() { this.pitch = 0.55; this.hipDY = 0; this.P('spine', -0.2); this.P('chest', -0.24); this.P('head', -0.35); this.both('UpperArm', -2.7, 0, -0.25); this.both('LowerArm', 0, -0.25); this.P('leftUpperLeg', 0.35); this.P('leftLowerLeg', 0.55); this.P('rightUpperLeg', -0.5); this.P('rightLowerLeg', 1.25); this.curl = 0.9; }
-  // One loop for hops: knees tuck on the way up, legs reach down before landing, and the leading leg swaps each hop
-  airPose() { const a = clamp01((this.up + 1) / 2), k = sin(this.t * 7) * 0.05, L = (1 + this.legLead) / 2; this.roll = this.lean * 0.8; this.pitch = 0.1 + min(this.v, 24) * 0.006; this.P('spine', 0.08 + 0.1 * a); this.P('chest', 0.05); this.P('head', -0.08 - 0.1 * (1 - a)); for (const [n, m, l] of [['left', 1, L], ['right', -1, 1 - L]]) { const t = 1 - l; this.P(n + 'UpperLeg', l * (-1.05 * a - 0.42 * (1 - a)) + t * (0.35 * a - 0.12 * (1 - a)), 0, m * 0.06); this.P(n + 'LowerLeg', l * (1.35 * a + 0.7 * (1 - a)) + t * (0.75 * a + 0.45 * (1 - a))); } this.both('Foot', 0.4); this.both('UpperArm', -0.25 * a + 0.2 * (1 - a) + k, 0, -0.55 + 0.38 * (1 - a) + k); this.both('LowerArm', 0, -0.55); this.curl = 0.12; }
+  // Airborne: crouch with arms back, arm swing, one long stretch, a proud strut around the top, soft knees before landing.
+  // The amounts (airC crouch, airX stretch, airP strut, airS settle, airF arm angle, airO arm spread) are steered in airDrive.
+  airPose() {
+    const c = this.airC, x = this.airX, p = this.airP, q = this.airS, t = this.t, L = (1 + this.legLead) / 2, b = sin(t * 2.1) * p, tw = this.lean;
+    this.pitch = 0.06 + min(this.v, 24) * 0.004 + 0.14 * c - 0.04 * x; this.roll = this.lean * 0.95; this.hipDY = -0.3 * c - 0.05 * q; this.hipDZ = -0.12 * c;
+    this.P('hips', 0.12 * c, tw * 0.12 + sin(t * 1.3) * 0.03 * p, 0); this.P('spine', 0.34 * c - 0.09 * x - 0.08 * p + 0.1 * q, -tw * 0.22, b * 0.02); this.P('chest', 0.2 * c - 0.12 * x - 0.15 * p + 0.05 * q + b * 0.02, -tw * 0.28, 0); this.P('upperChest', -0.05 * x - 0.07 * p); this.P('neck', -0.1 * c); this.P('head', -0.34 * c - 0.1 * x - 0.05 * p + 0.05 * q, -tw * 0.25, b * 0.025);
+    for (const [n, m, l] of [['left', 1, L], ['right', -1, 1 - L]]) { const k = 1 - l; this.P(n + 'UpperLeg', -1.25 * c + 0.1 * x + p * (l * -0.82 + k * 0.42) - q * (l * 0.42 + k * 0.3) + (b + sin(t * 3.1) * p * 0.6) * 0.07 * m, 0, m * 0.03); this.P(n + 'LowerLeg', 2.0 * c + 0.05 + p * (l * 0.85 + k * 0.5) + q * 0.7); this.P(n + 'Foot', -0.6 * c + 0.72 * x + 0.5 * p - 0.05 * q); this.arm(n, m, this.airF + b * 0.09 * m, this.airO + sin(t * 1.7 + m) * 0.08 * p, 0.12 + 0.2 * c + 0.28 * p + 0.35 * q); } this.curl = 0.1 + 0.15 * q;
+  }
+  // Points an arm: f = 0 hangs down, positive swings forward and up, about 2.9 is overhead, negative is behind her. o spreads it sideways.
+  // Takes the shortest turn from the T-pose, so the shoulder and elbow never twist, and lifts the collarbone when the arm goes up.
+  arm(n, m, f, o, bend) { const up = 0.3 * smooth(1.1, 2.6, f), q = this.armQ[n], d = this.tv.set(m * sin(o), -cos(f) * cos(o), sin(f) * cos(o)); q.setFromUnitVectors(this.tx.set(m, 0, 0), d).premultiply(this.tq.setFromAxisAngle(this.tz, -m * up)); q.use = true; this.P(n + 'Shoulder', 0, 0, m * up); this.P(n + 'LowerArm', 0, -m * bend, 0); this.P(n + 'Hand', 0, 0, 0); }
+  // Steers the air pose by vertical speed and by how soon she lands. Heavier heroines squash deeper and swing slower.
+  airDrive(dt, st, ev, land) {
+    const vy = st.vel.y, v0 = K.Jump * this.jumpMul; if (st.grounded || st.wallRunning) this.vj = null; this.airT = st.grounded ? 0 : this.airT + dt;
+    if (ev.jump && !st.grounded) { // her speed tells how long ago she really took off, so slow and fast frame rates look the same
+      const age = clamp((v0 - vy) / (K.Gravity * this.gravMul), 0, dt), B = 28 - 9 * this.low, W = 30 - 10 * this.top; this.vj = null; this.airStep(dt - age, -v0, v0, 0);
+      this.vj = max(vy, v0); this.lead = -this.lead; this._airC += (0.3 + 0.25 * this.low) * B * 2.72; this._airF -= 0.55 * W * 2.72; dt = age;
+    }
+    this.airStep(dt, vy, v0, st.grounded ? 0 : land ?? (vy + v0) / K.Gravity);
+  }
+  airStep(dt, vy, v0, land) {
+    const W = 30 - 10 * this.top, B = 28 - 9 * this.low, D = AIR[this.id], sw = this.vj == null ? 1 : clamp01((this.vj - vy) / (3.2 + 1.1 * this.top + 0.4 * this.low)); // how far the arms have swung through
+    const rise = smooth(-0.04, 0.32, vy / v0), open = this.vj == null ? smooth(0.04, 0.4, this.airT) : 1, soon = 1 - smooth(0.03, 0.3, land), go = smooth(0.2, 0.9, sw), arms = mix(mix(2.45, 3.0, rise), -0.95, soon);
+    ease(this, 'airC', (0.8 + 0.3 * this.low) * (1 - smooth(0.12, 0.6, sw)), B, dt); ease(this, 'airX', go * rise * open * (1 - soon), B, dt); ease(this, 'airP', go * (1 - rise) * open * (1 - soon), B * 0.8, dt); ease(this, 'airS', soon * go, B * 0.8, dt);
+    ease(this, 'airF', mix(-1.6, mix(0.3, arms, open), smooth(0.25, 0.85, sw)), W, dt); ease(this, 'airO', mix(0.3, mix(0.45, mix(mix(D.open, D.up, rise), 0.7, soon), open), go), W * 0.8, dt); ease(this, 'legLead', this.lead, 20, dt);
+  }
   runPose(run, fast, A) {
     const s = sin(this.phase), c = cos(this.phase), tw = 0.1 + run * 0.13; this.pitch = 0.05 + run * 0.12 + fast * 0.17; this.roll = this.lean; this.legs(this.phase, A, 0.7 + run * 0.95 + fast * 0.35, this.pitch); this.hipDY = this.hipY * (1 / cos(this.pitch) - 1) - 0.012 - 0.02 * run + (1 - abs(c)) * (0.02 + 0.055 * run);
     this.P('hips', 0, s * tw * 0.8, c * 0.035); this.P('spine', 0.05, -s * tw * 0.6, -c * 0.03); this.P('chest', 0.05, -s * tw, 0); this.P('neck', -0.04, s * tw * 0.5, 0); this.P('head', -this.pitch * 0.55, s * tw * 0.45, -this.lean * 0.4);

@@ -128,16 +128,17 @@ if sc == 'gait':
       const J=['head','hips','leftHand','rightHand','leftFoot','rightFoot']; cases['(steady sprint)']={plan:()=>({})}; for(const k in cases){ const c={sec:3.6,...cases[k]}, a=sim('vexa',{...c,fps:60}), b=sim('vexa',{...c,fps:30}); let jerk=0,at='',diff=0; const pos=(q,j)=>[q.L[j].r,q.L[j].f,q.L[j].u]; for(let i=k.startsWith('wall')?24:66;i<a.length;i++) for(const j of J){ const p=[0,1,2,3].map(n=>pos(a[i-n],j)); let s=0; for(let d=0;d<3;d++) s+=(p[0][d]-2*p[1][d]+p[2][d])**2; s=Math.sqrt(s); if(s>jerk){jerk=s;at=j+' '+a[i].t.toFixed(2);} } let m=0; for(let i=12;i<b.length;i++) for(const j of ['head','hips']){ const p=pos(b[i],j),q=pos(a[i*2+1],j); m=Math.max(m,Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])); } out.push(`${k.padEnd(14)} biggest one-frame snap ${(jerk*100).toFixed(1)} cm (${at}s), 30 vs 60 fps differ by at most ${(m*100).toFixed(1)} cm`); }
       game.W.arena=keep; return out.join('\n'); }"""))
 
-if sc == 'poses':
+if sc in ('poses', 'air', 'airlong', 'airclose'):
     # Contact sheets: wall run on both sides for all four, and strips through the main transitions
     from PIL import Image, ImageDraw
     feel_boot(); pg.evaluate("""()=>{ game.enter(); game.W.killed=()=>false; feel.keep=game.W.arena; document.querySelector('#hud').style.display='none'; document.querySelector('#pad').style.display='none'; document.querySelector('#b-phone').style.display='none';
       feel.wall=null; feel.show=on=>{ if(!feel.wall){ const g=new feel.T.BoxGeometry(0.8,9,120), m=new feel.T.MeshLambertMaterial({color:'#b9a98c'}); feel.wall=new feel.T.Mesh(g,m); feel.wall.receiveShadow=true; feel.floor=new feel.T.Mesh(new feel.T.BoxGeometry(40,0.1,240),new feel.T.MeshLambertMaterial({color:'#8d9a7a'})); feel.floor.receiveShadow=true; game.scene.add(feel.wall,feel.floor);} feel.wall.visible=on; };
       feel.sim=(A,o,frames,plan,fps=60)=>{ const Y=150, B={...A,query:()=>A.boxes}; game.input.clear(); game.W.arena=B; game.place(0,0,0,Y); A.floorY=Y; for(const b of A.boxes){b.minY+=Y;b.maxY+=Y;} B.floor=false; B.boxes=A.boxes; const fl=feel.P.prepBox({minX:-20,maxX:20,minZ:-120,maxZ:120,minY:Y-5,maxY:Y,wall:false,yaw:0}); A.boxes.push(fl); feel.floor.position.set(0,Y-0.05,0); feel.wall.position.set(0,Y+4.5,0); const st=game.st; Object.assign(st.pos,{x:0,y:Y,z:0}); st.pos.x+=o.x||0; st.pos.y+=o.y||0; st.pos.z=o.z||0; if(o.air)st.grounded=false; st.vel.z=o.v||0; st.vel.y=o.vy||0; st.yaw=o.yaw||0; game.hero.yaw=st.yaw; feel.t=0; feel.plan=plan; feel.A=B; feel.adv(frames,fps); };
-      feel.adv=(n,fps=60)=>{ const st=game.st; for(let i=0;i<n;i++){ let ev={}; for(let k=0;k<120/fps;k++){ const I={fwd:1,right:0,sprint:true,jump:false,crouch:false,interact:false,...feel.plan(feel.t,st)}, e=feel.P.step(st,I,feel.A,1/120,game.mods); for(const q in e) if(e[q]) ev[q]=e[q]; game.dm.step(st,I,e,game.spr,1/120); feel.t+=1/120; } game.hero.root.position.set(st.pos.x,st.pos.y,-st.pos.z); game.hero.update(1/fps,st,game.dm,st.yaw,{ev}); } };
+      feel.adv=(n,fps=60)=>{ const st=game.st; for(let i=0;i<n;i++){ let ev={}; for(let k=0;k<120/fps;k++){ const I={fwd:1,right:0,sprint:true,jump:false,crouch:false,interact:false,...feel.plan(feel.t,st)}, e=feel.P.step(st,I,feel.A,1/120,game.mods); for(const q in e) if(e[q]) ev[q]=e[q]; game.dm.step(st,I,e,game.spr,1/120); feel.t+=1/120; } game.hero.root.position.set(st.pos.x,st.pos.y,-st.pos.z); game.hero.update(1/fps,st,game.dm,st.yaw,{ev,land:game.landIn(st)}); } };
       feel.shoot=(az,dist=3.4,h=1.05)=>{ const C=game.camera,P=game.hero.root.position; const a=game.hero.yaw+az; C.position.set(P.x+Math.sin(a)*dist,P.y+h+0.25,P.z-Math.cos(a)*dist); C.lookAt(P.x,P.y+h-0.1,P.z); C.fov=46; C.updateProjectionMatrix(); game.hero.root.visible=true; game.fol.update(C.position); game.r.setRenderTarget(null); game.atmo.follow(P); game.post.render(game.scene,C,0); }; }""")
     def cell(name, w=250): pg.evaluate; f = shot('cell'); im = Image.open(f).convert('RGB'); W0, H0 = im.size; q = H0; im = im.crop(((W0 - q) // 2, 0, (W0 + q) // 2, H0)).resize((w, w)); ImageDraw.Draw(im).text((8, 6), name, fill='white', stroke_width=2, stroke_fill='black'); return im
     def sheet(cells, cols, f): w = cells[0].width; r = -(-len(cells) // cols); S = Image.new('RGB', (w * cols, w * r)); [S.paste(c, (i % cols * w, i // cols * w)) for i, c in enumerate(cells)]; S.save(f); print(f)
+if sc == 'poses':
     cells = []
     for h in os.environ.get('WHO', 'solana kora vexa lumi').split():
         pg.evaluate(f"feel.hero('{h}')"); pg.evaluate("feel.show(true)")
@@ -217,3 +218,69 @@ if sc == 'pcroutes':
       return out.join('\\n'); }"""))
 if sc == 'pcview':  # keyboard hints in roam and on a route
     pg.keyboard.press('KeyQ'); pg.evaluate("game.enter()"); pg.keyboard.press('KeyQ'); run(1); shot('roam'); pg.evaluate("game.startRun('solana')"); time.sleep(1.5); pg.evaluate("game.bot={s:6}"); run(4); shot('run')
+
+# ---- airborne pose ----
+if sc == 'airnum':
+    # Pose numbers through one jump and through a hop chain: hand height above the shoulders, how straight the body is, foot spread
+    feel_boot(); print(pg.evaluate(r"""async()=>{ const P=feel.P,out=[]; game.W.arena=feel.arena(false); for(const id of ['solana','kora','vexa','lumi']){ await feel.hero(id); const H=game.hero;
+      for(const [name,plan] of [['single jump',t=>({jump:Math.abs(t-1)<0.005})],['hop chain',(t,s)=>({jump:t>1&&s.grounded})]]){ const st=P.createState({x:0,y:0,z:0}); st.vel.z=10; H.yaw=0; let t=0, air=0; const row=[]; for(let i=0;i<60*4;i++){ let ev={}; for(let k=0;k<2;k++){ const e=P.step(st,{fwd:1,right:0,sprint:true,jump:false,crouch:false,interact:false,...plan(t,st)},game.W.arena,1/120,game.mods); for(const q in e) if(e[q]) ev[q]=e[q]; t+=1/120; } if(ev.jump) air++; H.root.position.set(st.pos.x,st.pos.y,-st.pos.z); H.update(1/60,st,null,0,{ev}); if(air===(name[0]==='s'?1:3)&&!st.grounded&&row.length<48){ const L=feel.look(), sh=(L.leftUpperArm.u+L.rightUpperArm.u)/2; row.push([st.vel.y,(L.leftHand.u+L.rightHand.u)/2-sh,(L.leftHand.f+L.rightHand.f)/2-(L.leftUpperArm.f+L.rightUpperArm.f)/2,Math.abs(L.leftFoot.f-L.rightFoot.f),L.head.u-Math.min(L.leftFoot.u,L.rightFoot.u)]); } }
+        out.push(id.padEnd(7)+name.padEnd(12)+[0,4,9,14,20,24,30,36,42].map(i=>row[i]?`${(row[i][1]*100).toFixed(0)}/${(row[i][2]*100).toFixed(0)}/${(row[i][3]*100).toFixed(0)}/${(row[i][4]*100).toFixed(0)}`:'').map(x=>x.padEnd(17)).join('')); } } return 'cm: hands above shoulders / hands ahead of shoulders / feet apart / head to lowest foot, at frame 0 4 9 14 20 24 30 36 42\n'+out.join('\n'); }"""))
+
+if sc == 'air':
+    # Reference check: side view of a standing jump, a running jump and the third hop of a chain, for all four
+    pg.evaluate("feel.show(false)"); rows = []
+    J = {'standing': ("{v:0}", 30, "t=>({fwd:0,sprint:false,jump:Math.abs(t-0.55)<0.005})", [0, 3, 3, 3, 4, 6, 7, 8, 8, 4]), 'hop 3': ("{v:10}", 0, "(t,s)=>({jump:t>0.3&&s.grounded})", [0, 2, 3, 3, 4, 6, 7, 8, 8, 5])}
+    for h in os.environ.get('WHO', 'solana kora vexa lumi').split():
+        pg.evaluate(f"feel.hero('{h}')")
+        for k, (o, n0, plan, steps) in J.items():
+            pg.evaluate(f"feel.sim(feel.arena(false),{o},{n0},{plan})"); want = 1 if k == 'standing' else 3; n = 0
+            for i in range(400):
+                pg.evaluate("feel.wasJ=game.st.vel.y;feel.adv(1)")
+                if pg.evaluate("game.st.vel.y>feel.wasJ+4"): n += 1
+                if n == want: break
+            tot = 0
+            for i, dn in enumerate(steps): pg.evaluate(f'feel.adv({dn})'); tot += dn; pg.evaluate("feel.shoot(1.571,3.3,0.95)"); rows.append(cell(f'{h} {k} {tot * 16.7:.0f} ms', int(os.environ.get('CELL', 200))))
+    sheet(rows, 10, out + '_air.png')
+if sc == 'airlong':
+    pg.evaluate("feel.show(false)"); rows = []; T0 = "()=>({jump:false})"
+    for h in os.environ.get('WHO', 'solana vexa').split():
+        pg.evaluate(f"feel.hero('{h}')"); pg.evaluate(f"feel.sim(feel.arena(false),{{y:26,v:12,vy:7,air:true}},4,{T0})"); tot = 4
+        for dn in [0, 12, 14, 16, 18, 16, 10, 5, 3, 6]: pg.evaluate(f'feel.adv({dn})'); tot += dn; pg.evaluate("feel.shoot(1.1,3.3,0.95)"); rows.append(cell(f'{h} fall {tot * 16.7:.0f} ms vy {pg.evaluate("game.st.vel.y"):.0f}', 200))
+        pg.evaluate("feel.sim(feel.arena(false),{v:12},20,(t,s)=>({crouch:t>0.4&&t<0.8,jump:Math.abs(t-0.75)<0.005}))")
+        for i in range(10): pg.evaluate("feel.shoot(1.2,3.3,0.95)"); rows.append(cell(f'{h} slide jump {i * 83} ms', 200)); pg.evaluate('feel.adv(5)')
+        pg.evaluate("feel.show(true)"); pg.evaluate("feel.sim(feel.arena(true),{x:1.25,y:3,v:11,vy:4,air:true},20,t=>({jump:Math.abs(t-0.45)<0.005}))")
+        for i in range(10): pg.evaluate("feel.shoot(2.3,3.6,0.95)"); rows.append(cell(f'{h} wall kick {i * 83} ms', 200)); pg.evaluate('feel.adv(5)')
+        pg.evaluate("feel.show(false)"); pg.evaluate("feel.sim(feel.arena(false),{v:10},14,(t,s)=>({jump:t>0.2&&s.grounded}));feel.yr=0"); pg.evaluate("(()=>{const o=feel.plan;feel.plan=(t,s)=>{s.yaw=0.62*Math.sin(3.9*t);return {...o(t,s),...(s.grounded?{}:{fwd:0,right:Math.sign(Math.cos(3.9*t))})}}})()")
+        for i in range(10): pg.evaluate("feel.shoot(3.14,3.8,0.95)"); rows.append(cell(f'{h} strafe {i * 133} ms', 200)); pg.evaluate('feel.adv(8)')
+    sheet(rows, 10, out + '_long.png')
+if sc == 'skirt':
+    pg.evaluate(FEEL_JS); pg.evaluate("(async()=>{feel.P=await import('./src/physics.js'); feel.T=await import('three'); await feel.hero('solana');})()"); from PIL import Image; o = []
+    pg.evaluate("game.enter()"); pg.evaluate("feel.shot=(az)=>{const C=game.camera,P=game.hero.root.position,a=game.hero.yaw+az;C.position.set(P.x+Math.sin(a)*3.3,P.y+1.2,P.z-Math.cos(a)*3.3);C.lookAt(P.x,P.y+0.85,P.z);C.fov=40;C.updateProjectionMatrix();game.post.render(game.scene,C,0);}")
+    for w in ('stand', 'run'):
+        if w == 'run': pg.evaluate("game.input.keys.add('KeyW');game.input.keys.add('ShiftLeft')")
+        run(2); pg.evaluate("feel.shot(1.4)"); im = Image.open(shot('sk')).convert('RGB'); W0, H0 = im.size; o.append(im.crop(((W0 - H0) // 2, 0, (W0 + H0) // 2, H0)).resize((330, 330)))
+    S = Image.new('RGB', (660, 330)); S.paste(o[0], (0, 0)); S.paste(o[1], (330, 0)); S.save(out + '_skirt.png')
+if sc == 'airclose':
+    # Front and back close-ups of the stretch and the strut: look for clipping and twisted shoulders
+    pg.evaluate("feel.show(false)"); rows = []
+    for h in ['solana', 'kora', 'vexa', 'lumi']:
+        pg.evaluate(f"feel.hero('{h}')")
+        for v0 in (0, 12):
+            pg.evaluate(f"feel.sim(feel.arena(false),{{v:{v0}}},24,t=>({{fwd:{1 if v0 else 0},sprint:{'true' if v0 else 'false'},jump:Math.abs(t-0.45)<0.005}}))")
+            for k, dn in (('back', 5), ('stretch', 13), ('strut', 11)): 
+                pg.evaluate(f'feel.adv({dn})')
+                if v0 == 0 or k != 'back':
+                    for az in (0.45, 2.7): pg.evaluate(f"feel.shoot({az},2.3,1.2)"); rows.append(cell(f'{h} {k}', 250))
+    sheet(rows, 10, out + '_close.png')
+if sc == 'aircheck':
+    # Frame by frame over whole flights: snaps, T-poses, frozen frames, broken numbers, and what each hop reaches
+    feel_boot(); print(pg.evaluate(r"""async()=>{ const P=feel.P,out=[],keep=game.W.arena,J=['head','leftHand','rightHand','leftFoot','rightFoot']; const cases={ '(sprint)':[2.6,()=>feel.arena(false),{},()=>({})], 'single jump':[2.6,()=>feel.arena(false),{},t=>({jump:Math.abs(t-1)<0.005})], '10 hops':[9.6,()=>feel.arena(false),{},(t,s)=>({jump:t>1&&s.grounded})], 'long fall':[3.2,()=>feel.arena(false),{y:60,v:12,air:true},()=>({})], 'slide jump':[2.6,()=>feel.arena(false),{},t=>({crouch:t>1&&t<1.35,jump:Math.abs(t-1.3)<0.005})], 'wall kick':[1.8,()=>feel.arena(true),{x:1.25,y:5,v:11,vy:4,air:true},t=>({jump:Math.abs(t-0.5)<0.005})] };
+      for(const id of ['solana','kora','vexa','lumi']){ await feel.hero(id); const H=game.hero; for(const k in cases){ const [sec,A,o,plan]=cases[k], ar=A(); game.W.arena={...ar,query:()=>ar.boxes}; const st=P.createState({x:o.x||0,y:o.y||0,z:0}); st.vel.z=o.v??10; st.vel.y=o.vy||0; if(o.air) st.grounded=false; H.yaw=0; H.warp(); for(const q in H.w) if(q[0]!=='_') H.w[q]=0, H.w['_'+q]=0; H.w[o.air?'air':'run']=1; let t=0,snap=0,tp=0,still=9,nan=0,hops=0,hi=-9,lo=9,split=0,best=[]; const h=[]; for(let i=0;i<sec*60;i++){ let ev={}; for(let q=0;q<2;q++){ const e=P.step(st,{fwd:1,right:0,sprint:true,jump:false,crouch:false,interact:false,...plan(t,st)},game.W.arena,1/120,game.mods); for(const w in e) if(e[w]) ev[w]=e[w]; t+=1/120; }
+            H.root.position.set(st.pos.x,st.pos.y,-st.pos.z); H.update(1/60,st,null,0,{ev,land:st.grounded?0:Math.min(0.4,(st.vel.y+Math.sqrt(st.vel.y**2+2*22*game.mods.gravity*Math.max(0,st.pos.y)))/(22*game.mods.gravity))}); const L=feel.look(); h.push(L); const sh=(L.leftUpperArm.u+L.rightUpperArm.u)/2, n=h.length; if(J.some(j=>!isFinite(L[j].u+L[j].r))) nan++;
+            if(n>12){ let mv=0; for(const j of J){ const a=['r','f','u'].map(c=>h[n-1][j][c]-2*h[n-2][j][c]+h[n-3][j][c]); snap=Math.max(snap,Math.hypot(...a)); mv=Math.max(mv,Math.hypot(...['r','f','u'].map(c=>h[n-1][j][c]-h[n-2][j][c]))); } if(!st.grounded) still=Math.min(still,mv); const flat=s=>Math.abs(L[s+'Hand'].u-sh)<0.07&&Math.abs(L[s+'Hand'].r)>0.55; if(!st.grounded&&flat('left')&&flat('right')&&Math.abs(L.leftFoot.f-L.rightFoot.f)<0.12) tp++; }
+            if(ev.jump){ if(hops) best.push([hi,lo,split]); hops++; hi=-9; lo=9; split=0; } if(!st.grounded){ hi=Math.max(hi,(L.leftHand.u+L.rightHand.u)/2-sh); lo=Math.min(lo,L.head.u-Math.min(L.leftFoot.u,L.rightFoot.u)); split=Math.max(split,Math.abs(L.leftFoot.f-L.rightFoot.f)); } }
+          out.push(id.padEnd(7)+k.padEnd(12)+`snap ${(snap*100).toFixed(0).padStart(2)} cm, T-pose frames ${tp}, slowest air frame moves ${(still*1000).toFixed(1)} mm, broken ${nan}`+(k==='10 hops'?`, ${hops} hops, every hop: hands up to ${(Math.min(...best.map(b=>b[0]))*100).toFixed(0)} cm over shoulders, squash to ${(Math.max(...best.map(b=>b[1]))*100).toFixed(0)} cm, strut ${(Math.min(...best.map(b=>b[2]))*100).toFixed(0)} cm`:'')); } } game.W.arena=keep; return out.join('\n'); }"""))
+if sc == 'airgame':  # the real game camera: one hop on Kora's route, touch buttons showing
+    pg.evaluate("game.enter();document.body.classList.add('touch');game.startRun('kora')"); time.sleep(1.5); pg.evaluate("game.bot={s:6}"); run(3); pg.evaluate("feel=0;game.bot=null;game.input.touch=true;game.input.stick.id=9;game.input.stick.y=1;game.input.held.jump=5")
+    pg.evaluate("(()=>{const R=game.post.render;game.post.render=()=>{};for(let i=0;i<200&&!(game.st.vel.y>7);i++)game.tick(1/60);game.post.render=R})()")
+    for i, n in enumerate((3, 10, 9, 14)): pg.evaluate(f"(()=>{{const R=game.post.render;game.post.render=()=>{{}};for(let i=0;i<{n - 1};i++)game.tick(1/60);game.post.render=R;game.tick(1/60)}})()"); shot(f'g{i}')
