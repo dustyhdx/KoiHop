@@ -79,9 +79,9 @@ def optimise(name):
             p['indices'] = add(inv.astype(np.uint32 if big else np.uint16).reshape(-1, 1), 'SCALAR', 5125 if big else 5123, target=34963)
             if not big:  # index buffers are tightly packed
                 v = nv[na[p['indices']]['bufferView']]; raw = inv.astype(np.uint16).tobytes(); del blob[v['byteOffset']:]; blob.extend(raw); v['byteLength'] = len(raw); v.pop('byteStride', None)
-        if name == 'Kora' and m['name'].startswith('Body'):
-            sk = m['primitives'][0]; tie = m['primitives'][1]['material']  # after the loop above the body skin is primitive 0
-            for Q, N, w8, jj, uv, t, mat in dress_kora(j, raw_body, tie, add):
+        if name in ('Kora', 'Solana') and m['name'].startswith('Body'):
+            sk = m['primitives'][0]; tie = next(p['material'] for p in m['primitives'] if 'CLOTH' in j['materials'][p['material']]['name'] and 'Shoes' not in j['materials'][p['material']]['name'])  # after the loop above the body skin is primitive 0
+            for Q, N, w8, jj, uv, t, mat in dress(name, j, raw_body, tie, add):
                 q = {'POSITION': add(Q, 'VEC3', 5126, mm=True), 'NORMAL': add(np.round(N * 127).astype(np.int8), 'VEC3', 5120, True), 'JOINTS_0': add(jj.astype(np.uint8), 'VEC4', 5121), 'WEIGHTS_0': add(w8.astype(np.uint8), 'VEC4', 5121, True), 'TEXCOORD_0': add(uv.astype(np.float32), 'VEC2', 5126)}
                 ii = put(t.astype(np.uint16).tobytes(), 34963); na.append({'bufferView': ii, 'componentType': 5123, 'count': t.size, 'type': 'SCALAR'})
                 m['primitives'].append({'attributes': q, 'indices': len(na) - 1, 'material': mat, 'mode': 4})
@@ -166,7 +166,7 @@ def garment(P, W, J, T, fields, off, smooth):
     used, ix = np.unique(T, return_inverse=True); Q = PP[used, :3]; T = ix.reshape(-1, 3)
     return Q.astype(np.float32), normals(Q, T).astype(np.float32), W[used], J[used], T
 
-def dress_kora(j, prim, mat, add):
+def dress(name, j, prim, mat, add):
     """Her outfit from AGENTS.md: cropped olive bomber with yellow ribbing, athletic top, high-waisted dark shorts."""
     P, W, J, T = prim; ax = lambda X: np.abs(X[:, 0]); y = lambda X: X[:, 1]; z = lambda X: X[:, 2]
     neck = lambda r, h: (lambda X: np.maximum(np.hypot(X[:, 0], X[:, 2] - .004) - r, h - y(X)))
@@ -182,10 +182,11 @@ def dress_kora(j, prim, mat, add):
         ('JacketHem', [lambda X: 1.137 - y(X), lambda X: y(X) - 1.10, lambda X: .2 - ax(X), openf], .023, 10, '#e9b93b', 0),
         ('JacketCuff', [lambda X: ax(X) - .445, lambda X: .487 - ax(X), lambda X: y(X) - 1.1], .016, 4, '#e9b93b', 0),
         ('JacketCollar', [lambda X: .093 - np.hypot(X[:, 0], X[:, 2] - .004), neck(.072, 1.325), lambda X: np.minimum(y(X) - 1.31, 1.405 - y(X)), openf], .024, 3, '#e9b93b', 0)]
+    if name == 'Solana': pieces = [('Undershorts', [lambda X: 1.04 - y(X), lambda X: y(X) - .755, lambda X: .3 - ax(X)], .006, 6, '#23242e', 0)]
     base = json.dumps(j['materials'][mat]); lin = lambda h, k=1: [((int(h[i:i + 2], 16) / 255) ** 2.2) * k for i in (1, 3, 5)]; prims = []
     for nm, fields, off, sm, col, uvm in pieces:
         Q, N, w, jn, t = garment(P, W, J, T, fields, off, sm)
-        m = json.loads(base); m['name'] = 'Kora_' + nm; m['doubleSided'] = True; m['alphaMode'] = 'OPAQUE'; pb = m['pbrMetallicRoughness']; mt = m['extensions']['VRMC_materials_mtoon']
+        m = json.loads(base); m['name'] = name + '_' + nm; m['doubleSided'] = True; m['alphaMode'] = 'OPAQUE'; pb = m['pbrMetallicRoughness']; mt = m['extensions']['VRMC_materials_mtoon']
         pb.pop('baseColorTexture', None); mt.pop('shadeMultiplyTexture', None); m.pop('emissiveTexture', None); m['emissiveFactor'] = [0, 0, 0]
         c = '#f3efe6' if col == 'spots' else col; pb['baseColorFactor'] = lin(c) + [1]; mt['shadeColorFactor'] = lin(c, .55)
         if col == 'spots': pb['baseColorTexture'] = {'index': 'SPOTS'}; mt['shadeMultiplyTexture'] = {'index': 'SPOTS'}; pb['baseColorFactor'] = [1, 1, 1, 1]; mt['shadeColorFactor'] = [.6, .55, .62]
@@ -222,7 +223,7 @@ def veil():
     for f in phi:
         near = np.abs((ang - f + np.pi) % (2 * np.pi) - np.pi) < .3; last = .1
         for y in ys:
-            s = near & (np.abs(H[:, 1] - y) < .05); r = hr[s].max(initial=0) + .02; last = max(r, last * .992, .11); G.append([np.sin(f) * last, y, C[2] - np.cos(f) * last])
+            s = near & (np.abs(H[:, 1] - y) < .05); r = hr[s].max(initial=0) + .02 + .03 * min(1, (1.6 - y) / .2); last = max(r, last * .992, .11); G.append([np.sin(f) * last, y, C[2] - np.cos(f) * last])
     cape = grid(np.array(G), 33, 18); out = {'black': [hood(8, 92, 16, .016), cape], 'white': [hood(-6, 12, 5, .02, 92)]}
     json.dump(out, open(OUT + '/veil.json', 'w'), separators=(',', ':')); print('veil', os.path.getsize(OUT + '/veil.json') // 1024, 'KB')
 
@@ -267,7 +268,6 @@ def voice():
             h = json.dumps(idx, separators=(',', ':')).encode()
             open(f'{OUT}/voice_{c.lower()}_{num}.bin', 'wb').write(struct.pack('<I', len(h)) + h + blob)
         data[c.lower()] = o; print(c, [(d['title'], len(d['beats'])) for d in o['dates']], {k: len(v) for k, v in cues.items()})
-        Image.open(f'{JM}/Art/UI/Portraits/Portrait_{c}_01.png').convert('RGB').resize((256, 320), Image.LANCZOS).save(f'{OUT}/portrait_{c.lower()}.webp', quality=84)
     open(ROOT + '/web/src/script-data.js', 'w').write('// Generated from Resources/Dialogue by tools/build_assets.py\nexport const SCRIPTS = ' + json.dumps(data, ensure_ascii=False, indent=0) + ';\n')
 
 if __name__ == '__main__':

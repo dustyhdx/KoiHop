@@ -81,6 +81,8 @@ const ROADS = [
 ];
 const RIVER = [[20, 322, 92], [10, 270, 76], [-30, 222, 62], [-62, 170, 48], [-108, 120, 36], [-104, 40, 22], [-104, -10, 14], [-84, -70, 6], [-66, -120, 2.5], [-84, -168, 0.5], [-96, -225, -1.5]];
 
+const PADS = [[-240, 238, 98, 25, 26], [-10, 62, 99.5, 9, 7], [86, 262, 80, 7, 14], [92, -140, 9, 9, 10]];
+
 export function buildWorld() {
   const H = new Float32Array(N * N), M = new Uint8Array(N * N * 4), boxes = [], poles = [], decor = [], kills = [];
   const routes = {}; for (const [k, r] of Object.entries(ROUTES)) routes[k] = { id: k, ...r, path: new Path(r.points, r.width) };
@@ -133,6 +135,9 @@ export function buildWorld() {
     H[k] = h; M[k * 4] = pathW * 255; M[k * 4 + 1] = kind;
   }
 
+  // Level ground for landmarks
+  for (const [a, b, y, r, e] of PADS) for (let j = floor((b - r - e + HALF) / CELL); j <= (b + r + e + HALF) / CELL; j++) for (let i = floor((a - r - e + HALF) / CELL); i <= (a + r + e + HALF) / CELL; i++) { if (i < 0 || j < 0 || i >= N || j >= N) continue; const k = j * N + i; if (M[k * 4] > 120) continue; const d = hypot(i * CELL - HALF - a, j * CELL - HALF - b); H[k] = mix(y, H[k], smooth(r, r + e, d)); }
+
   // Pass 2: ravines under each gap, with masonry lips
   const local = (c, yaw, x, z) => { const dx = x - c.x, dz = z - c.z; return [dx * cos(yaw) - dz * sin(yaw), dx * sin(yaw) + dz * cos(yaw)]; };
   const put = (c, yaw, ox, oz, hx, hz, y0, y1, o = {}) => { const x = c.x + ox * cos(yaw) + oz * sin(yaw), z = c.z - ox * sin(yaw) + oz * cos(yaw); const b = prepBox({ minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz, minY: y0, maxY: y1, wall: !!o.wall, yaw: yaw * 180 / PI, style: o.style || 'stone', tag: o.tag }); boxes.push(b); return b; };
@@ -165,6 +170,7 @@ export function buildWorld() {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const k = j * N + i, x = i * CELL - HALF, z = j * CELL - HALF, s = surf(x + 0.01, z + 0.01), q = M[k * 4] / 255, td = hypot(x - TOWN.x, z - TOWN.z);
     if (td < TOWN.r - 14) { M[k * 4] = 255; M[k * 4 + 1] = 2; }
+    if (M[k * 4 + 1] !== 3) M[k * 4] *= 1 - smooth(0.62, 0.78, s.slope);
     M[k * 4 + 2] = fbm(x / 21 + 40, z / 21, 3) * 255;
     M[k * 4 + 3] = 255 * (1 - M[k * 4] / 255) * (1 - smooth(0.5, 0.68, s.slope)) * smooth(2.2, 4, H[k]) * (1 - smooth(104, 124, H[k])) * (M[k * 4 + 1] === 3 && q === 0 ? 0 : 1);
   }
